@@ -1,0 +1,86 @@
+import type { NextFunction, Response } from "express";
+import type { LoginInput, RefreshTokenInput, RegisterInput } from "@fintrack/shared-contracts";
+import type { AuthenticatedRequest } from "../middleware/request-context";
+import type { AuthService } from "../services/auth.service";
+import { AppError } from "../utils/app-error";
+
+export class AuthController {
+  constructor(private readonly authService: AuthService) {}
+
+  register = async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const result = await this.authService.registerUser(req.body as RegisterInput);
+      res.status(201).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  login = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      const result = await this.authService.loginUser(req.body as LoginInput);
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  refresh = async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { refreshToken } = req.body as RefreshTokenInput;
+      const result = await this.authService.rotateRefreshToken(refreshToken);
+      res.status(200).json({
+        success: true,
+        data: result,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  logout = async (
+    req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const { refreshToken } = req.body as RefreshTokenInput;
+      await this.authService.logoutUser(refreshToken);
+      res.status(200).json({
+        success: true,
+        message: "Logged out successfully",
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+
+  me = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
+    try {
+      if (!req.authenticatedUserId) {
+        throw new AppError(401, "Authentication required");
+      }
+      const user = await this.authService.getUserProfile(req.authenticatedUserId);
+      res.status(200).json({
+        success: true,
+        data: { user },
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
+}

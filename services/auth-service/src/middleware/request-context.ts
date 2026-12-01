@@ -1,0 +1,38 @@
+import { randomUUID } from "node:crypto";
+import type { NextFunction, Request, Response } from "express";
+import { REQUEST_ID_HEADER } from "@fintrack/shared-contracts";
+import { logger } from "../config/logger";
+
+export interface AuthenticatedRequest extends Request {
+  requestId?: string;
+  authenticatedUserId?: string;
+  authenticatedUserEmail?: string;
+}
+
+export function requestContextMiddleware(
+  req: AuthenticatedRequest,
+  res: Response,
+  next: NextFunction
+): void {
+  const incomingId = req.header(REQUEST_ID_HEADER);
+  const requestId = incomingId && incomingId.trim().length > 0 ? incomingId.trim() : randomUUID();
+
+  req.requestId = requestId;
+  res.setHeader(REQUEST_ID_HEADER, requestId);
+
+  const startTime = Date.now();
+  res.on("finish", () => {
+    logger.info(
+      {
+        requestId,
+        method: req.method,
+        path: req.originalUrl,
+        statusCode: res.statusCode,
+        durationMs: Date.now() - startTime,
+      },
+      "HTTP request completed"
+    );
+  });
+
+  next();
+}
