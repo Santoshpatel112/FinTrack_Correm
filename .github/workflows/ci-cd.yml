@@ -1,0 +1,127 @@
+name: FinTrack CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+  packages: write
+
+jobs:
+  ci:
+    name: Build, Lint, Test & Docker (${{ matrix.unit.name }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: true
+      matrix:
+        unit:
+          - name: gateway
+            workspace: gateway
+            dockerfile: gateway/Dockerfile
+            has_tests: true
+          - name: auth-service
+            workspace: auth-service
+            dockerfile: services/auth-service/Dockerfile
+            has_tests: true
+          - name: transaction-service
+            workspace: transaction-service
+            dockerfile: services/transaction-service/Dockerfile
+            has_tests: true
+          - name: notification-service
+            workspace: notification-service
+            dockerfile: services/notification-service/Dockerfile
+            has_tests: true
+          - name: frontend
+            workspace: frontend
+            dockerfile: frontend/Dockerfile
+            has_tests: false
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build shared contracts
+        run: npm run build:contracts
+
+      - name: Lint ${{ matrix.unit.name }}
+        run: npm run lint --workspace=${{ matrix.unit.workspace }}
+
+      - name: Typecheck ${{ matrix.unit.name }}
+        run: npm run typecheck --workspace=${{ matrix.unit.workspace }}
+
+      - name: Run Jest & Supertest suite
+        if: matrix.unit.has_tests
+        run: npm run test --workspace=${{ matrix.unit.workspace }}
+
+      - name: Build production bundle
+        run: npm run build --workspace=${{ matrix.unit.workspace }}
+        env:
+          NEXT_PUBLIC_API_GATEWAY_URL: ${{ vars.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:4000' }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v3
+
+      - name: Log in to GitHub Container Registry
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Build & Push Docker image
+        uses: docker/build-push-action@v6
+        with:
+          context: .
+          file: ${{ matrix.unit.dockerfile }}
+          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
+          tags: |
+            ghcr.io/${{ github.repository_owner }}/fintrack-${{ matrix.unit.name }}:latest
+            ghcr.io/${{ github.repository_owner }}/fintrack-${{ matrix.unit.name }}:${{ github.sha }}
+          build-args: |
+            NEXT_PUBLIC_API_GATEWAY_URL=${{ vars.NEXT_PUBLIC_API_GATEWAY_URL || 'http://localhost:4000' }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+  deploy:
+    name: Auto-Deploy to Hosting Platforms
+    needs: ci
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Trigger Render / Railway & Vercel Deploy Hooks
+        env:
+          RENDER_GATEWAY_DEPLOY_HOOK: ${{ secrets.RENDER_GATEWAY_DEPLOY_HOOK }}
+          RENDER_AUTH_DEPLOY_HOOK: ${{ secrets.RENDER_AUTH_DEPLOY_HOOK }}
+          RENDER_TRANSACTION_DEPLOY_HOOK: ${{ secrets.RENDER_TRANSACTION_DEPLOY_HOOK }}
+          RENDER_NOTIFICATION_DEPLOY_HOOK: ${{ secrets.RENDER_NOTIFICATION_DEPLOY_HOOK }}
+          VERCEL_DEPLOY_HOOK: ${{ secrets.VERCEL_DEPLOY_HOOK }}
+        run: |
+          trigger_hook() {
+            local name="$1"
+            local url="$2"
+            if [ -n "$url" ]; then
+              echo "Triggering deploy hook for $name..."
+              curl -fsSL -X POST "$url"
+            else
+              echo "Skipping $name deploy hook (secret not configured yet)."
+            fi
+          }
+
+          trigger_hook "auth-service" "$RENDER_AUTH_DEPLOY_HOOK"
+          trigger_hook "transaction-service" "$RENDER_TRANSACTION_DEPLOY_HOOK"
+          trigger_hook "notification-service" "$RENDER_NOTIFICATION_DEPLOY_HOOK"
+          trigger_hook "gateway" "$RENDER_GATEWAY_DEPLOY_HOOK"
+          trigger_hook "frontend" "$VERCEL_DEPLOY_HOOK"

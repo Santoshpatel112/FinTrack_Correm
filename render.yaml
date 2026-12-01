@@ -1,0 +1,90 @@
+services:
+  - type: web
+    name: fintrack-auth-service
+    runtime: docker
+    dockerfilePath: ./services/auth-service/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: AUTH_SERVICE_PORT
+        value: "4001"
+      - key: AUTH_MONGO_URI
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: JWT_REFRESH_SECRET
+        sync: false
+      - key: INTERNAL_SERVICE_TOKEN
+        sync: false
+
+  - type: web
+    name: fintrack-transaction-service
+    runtime: docker
+    dockerfilePath: ./services/transaction-service/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: TRANSACTION_SERVICE_PORT
+        value: "4002"
+      - key: TRANSACTION_MONGO_URI
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: INTERNAL_SERVICE_TOKEN
+        sync: false
+
+  - type: web
+    name: fintrack-notification-service
+    runtime: docker
+    dockerfilePath: ./services/notification-service/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: NOTIFICATION_SERVICE_PORT
+        value: "4003"
+      - key: NOTIFICATION_MONGO_URI
+        sync: false
+      - key: RABBITMQ_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: DEFAULT_EXPENSE_THRESHOLD
+        value: "10000"
+      - key: INTERNAL_SERVICE_TOKEN
+        sync: false
+
+  - type: web
+    name: fintrack-api-gateway
+    runtime: docker
+    dockerfilePath: ./gateway/Dockerfile
+    dockerContext: .
+    plan: free
+    healthCheckPath: /health
+    envVars:
+      - key: NODE_ENV
+        value: production
+      - key: GATEWAY_PORT
+        value: "4000"
+      - key: JWT_ACCESS_SECRET
+        sync: false
+      - key: AUTH_SERVICE_URL
+        sync: false
+      - key: TRANSACTION_SERVICE_URL
+        sync: false
+      - key: NOTIFICATION_SERVICE_URL
+        sync: false
+      - key: CORS_ORIGIN
+        sync: false
+      - key: INTERNAL_SERVICE_TOKEN
+        sync: false
