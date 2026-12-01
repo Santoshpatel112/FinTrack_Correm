@@ -7,6 +7,8 @@ info:
     All frontend traffic enters through the API Gateway, which handles CORS, rate limiting,
     request ID tracing (`x-request-id`), JWT verification, and routing to downstream microservices.
 servers:
+  - url: /
+    description: Current Gateway Host
   - url: http://localhost:4000
     description: Local API Gateway
 tags:

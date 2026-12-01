@@ -46,11 +46,22 @@ export function TransactionTable({
               Filter by month, type, or category across your ledger
             </p>
           </div>
-          {pagination && (
-            <span className="text-xs font-medium text-slate-500">
-              {pagination.totalItems} {pagination.totalItems === 1 ? "entry" : "entries"}
-            </span>
-          )}
+          <div className="flex items-center gap-3">
+            {(filters.month || filters.type || filters.category) && (
+              <Button
+                variant="ghost"
+                size="sm"
+                onClick={() => onFilterChange({ month: "", type: "", category: "", page: 1 })}
+              >
+                Reset filters
+              </Button>
+            )}
+            {pagination && (
+              <span className="text-xs font-medium text-slate-500">
+                {pagination.totalItems} {pagination.totalItems === 1 ? "entry" : "entries"}
+              </span>
+            )}
+          </div>
         </div>
 
         <search aria-label="Filter transactions">

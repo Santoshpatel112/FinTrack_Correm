@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { NotificationRecord } from "@fintrack/shared-contracts";
 import { Bell, CheckCheck, SlidersHorizontal } from "lucide-react";
 import { Badge, Button, Input } from "@/components/ui/primitives";
@@ -10,6 +10,7 @@ interface NotificationBellProps {
   notifications: NotificationRecord[];
   unreadCount: number;
   threshold: number;
+  onRefresh: () => Promise<void>;
   onMarkRead: (id: string) => Promise<void>;
   onUpdateThreshold: (nextThreshold: number) => Promise<void>;
 }
@@ -18,6 +19,7 @@ export function NotificationBell({
   notifications,
   unreadCount,
   threshold,
+  onRefresh,
   onMarkRead,
   onUpdateThreshold,
 }: NotificationBellProps) {
@@ -25,6 +27,25 @@ export function NotificationBell({
   const [thresholdInput, setThresholdInput] = useState(String(threshold));
   const [isSavingThreshold, setIsSavingThreshold] = useState(false);
   const [thresholdStatus, setThresholdStatus] = useState<string | null>(null);
+  const containerRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setIsOpen(false);
+    };
+    const handlePointerDown = (event: PointerEvent) => {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+        setIsOpen(false);
+      }
+    };
+    document.addEventListener("keydown", handleKeyDown);
+    document.addEventListener("pointerdown", handlePointerDown);
+    return () => {
+      document.removeEventListener("keydown", handleKeyDown);
+      document.removeEventListener("pointerdown", handlePointerDown);
+    };
+  }, [isOpen]);
 
   async function handleThresholdSubmit(event: React.FormEvent) {
     event.preventDefault();
@@ -47,13 +68,17 @@ export function NotificationBell({
   }
 
   function togglePanel() {
+    const nextOpen = !isOpen;
     setThresholdInput(String(threshold));
     setThresholdStatus(null);
-    setIsOpen((prev) => !prev);
+    setIsOpen(nextOpen);
+    if (nextOpen) {
+      void onRefresh();
+    }
   }
 
   return (
-    <div className="relative">
+    <div ref={containerRef} className="relative">
       <Button
         variant="outline"
         size="sm"

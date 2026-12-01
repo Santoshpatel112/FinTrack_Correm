@@ -16,6 +16,7 @@ export class RabbitMqEventPublisher implements IEventPublisher {
   private connection: ChannelModel | null = null;
   private channel: Channel | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private reconnectAttempt = 0;
   private isClosing = false;
 
   constructor(private readonly rabbitMqUrl: string) {}
@@ -42,6 +43,7 @@ export class RabbitMqEventPublisher implements IEventPublisher {
 
       this.connection = connection;
       this.channel = channel;
+      this.reconnectAttempt = 0;
       logger.info("Transaction Service connected to RabbitMQ publisher");
     } catch (error) {
       logger.error(
@@ -54,10 +56,12 @@ export class RabbitMqEventPublisher implements IEventPublisher {
 
   private scheduleReconnect(): void {
     if (this.reconnectTimer || this.isClosing) return;
+    const delayMs = Math.min(30_000, 1000 * 2 ** this.reconnectAttempt);
+    this.reconnectAttempt += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       void this.connect();
-    }, 5000);
+    }, delayMs);
   }
 
   isConnected(): boolean {

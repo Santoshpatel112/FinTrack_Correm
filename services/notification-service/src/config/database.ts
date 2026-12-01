@@ -3,7 +3,10 @@ import { logger } from "./logger";
 
 export async function connectNotificationDatabase(mongoUri: string): Promise<void> {
   mongoose.set("strictQuery", true);
-  await mongoose.connect(mongoUri);
+  await mongoose.connect(mongoUri, {
+    serverSelectionTimeoutMS: 5000,
+    socketTimeoutMS: 45000,
+  });
   logger.info("Connected to Notification Service MongoDB database");
 }
 

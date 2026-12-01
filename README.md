@@ -134,6 +134,8 @@ All configuration is loaded from environment variables (see [`.env.example`](.en
 | `AUTH_MONGO_URI` | MongoDB connection string for `fintrack_users` | `mongodb://localhost:27017/fintrack_users` |
 | `TRANSACTION_MONGO_URI` | MongoDB connection string for `fintrack_transactions` | `mongodb://localhost:27017/fintrack_transactions` |
 | `NOTIFICATION_MONGO_URI` | MongoDB connection string for `fintrack_notifications` | `mongodb://localhost:27017/fintrack_notifications` |
+| `RABBITMQ_USER` | Local Docker Compose RabbitMQ username | `fintrack` |
+| `RABBITMQ_PASSWORD` | Local Docker Compose RabbitMQ password | `fintrack_local_pass` |
 | `RABBITMQ_URL` | AMQP URI for RabbitMQ / CloudAMQP | `amqp://guest:guest@localhost:5672` |
 | `AUTH_SERVICE_URL` | Downstream Auth Service URL used by Gateway | `http://localhost:4001` |
 | `TRANSACTION_SERVICE_URL` | Downstream Transaction Service URL used by Gateway | `http://localhost:4002` |

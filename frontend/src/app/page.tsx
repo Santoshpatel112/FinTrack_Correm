@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useRouter } from "next/navigation";
 import type {
   CreateTransactionInput,
@@ -55,6 +55,16 @@ export default function DashboardPage() {
   const [editingTransaction, setEditingTransaction] = useState<TransactionRecord | null>(null);
   const [deletingTransaction, setDeletingTransaction] = useState<TransactionRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const alertPollTimersRef = useRef<number[]>([]);
+
+  useEffect(() => {
+    const timers = alertPollTimersRef.current;
+    return () => {
+      for (const timerId of timers) {
+        window.clearTimeout(timerId);
+      }
+    };
+  }, []);
 
   const loadSummary = useCallback(async (monthKey: string) => {
     setIsSummaryLoading(true);
@@ -137,9 +147,12 @@ export default function DashboardPage() {
 
     // Poll briefly when a new high-value expense is created so the async RabbitMQ alert appears
     if (!transactionId && values.type === "expense" && values.amount > threshold) {
-      setTimeout(() => {
-        void loadNotificationsAndThreshold();
-      }, 1200);
+      for (const delayMs of [1000, 3000]) {
+        const timerId = window.setTimeout(() => {
+          void loadNotificationsAndThreshold();
+        }, delayMs);
+        alertPollTimersRef.current.push(timerId);
+      }
     }
   }
 
@@ -149,7 +162,13 @@ export default function DashboardPage() {
     try {
       await fintrackApi.deleteTransaction(deletingTransaction.id);
       setDeletingTransaction(null);
-      await Promise.all([loadSummary(dashboardMonth), loadTransactions(filters)]);
+      const isLastItemOnPage = transactions.length === 1 && filters.page > 1;
+      if (isLastItemOnPage) {
+        await loadSummary(dashboardMonth);
+        setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }));
+      } else {
+        await Promise.all([loadSummary(dashboardMonth), loadTransactions(filters)]);
+      }
     } catch (error) {
       setDashboardError(
         error instanceof ApiClientError ? error.message : "Failed to delete transaction"
@@ -201,6 +220,7 @@ export default function DashboardPage() {
               notifications={notifications}
               unreadCount={unreadCount}
               threshold={threshold}
+              onRefresh={loadNotificationsAndThreshold}
               onMarkRead={handleMarkRead}
               onUpdateThreshold={handleUpdateThreshold}
             />

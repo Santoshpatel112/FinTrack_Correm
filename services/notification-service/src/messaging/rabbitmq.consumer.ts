@@ -23,6 +23,7 @@ export class RabbitMqExpenseConsumer implements IEventConsumer {
   private connection: ChannelModel | null = null;
   private channel: Channel | null = null;
   private reconnectTimer: NodeJS.Timeout | null = null;
+  private reconnectAttempt = 0;
   private isClosing = false;
 
   constructor(
@@ -87,6 +88,7 @@ export class RabbitMqExpenseConsumer implements IEventConsumer {
 
       this.connection = connection;
       this.channel = channel;
+      this.reconnectAttempt = 0;
       logger.info("Notification Service listening on RabbitMQ expense queue");
     } catch (error) {
       logger.error(
@@ -145,10 +147,12 @@ export class RabbitMqExpenseConsumer implements IEventConsumer {
 
   private scheduleReconnect(): void {
     if (this.reconnectTimer || this.isClosing) return;
+    const delayMs = Math.min(30_000, 1000 * 2 ** this.reconnectAttempt);
+    this.reconnectAttempt += 1;
     this.reconnectTimer = setTimeout(() => {
       this.reconnectTimer = null;
       void this.connectAndConsume();
-    }, 5000);
+    }, delayMs);
   }
 
   isConnected(): boolean {
