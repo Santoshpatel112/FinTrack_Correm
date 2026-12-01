@@ -1,0 +1,160 @@
+"use client";
+
+import { useState } from "react";
+import type { NotificationRecord } from "@fintrack/shared-contracts";
+import { Bell, CheckCheck, SlidersHorizontal } from "lucide-react";
+import { Badge, Button, Input } from "@/components/ui/primitives";
+import { formatDisplayDate, formatInr } from "@/lib/utils";
+
+interface NotificationBellProps {
+  notifications: NotificationRecord[];
+  unreadCount: number;
+  threshold: number;
+  onMarkRead: (id: string) => Promise<void>;
+  onUpdateThreshold: (nextThreshold: number) => Promise<void>;
+}
+
+export function NotificationBell({
+  notifications,
+  unreadCount,
+  threshold,
+  onMarkRead,
+  onUpdateThreshold,
+}: NotificationBellProps) {
+  const [isOpen, setIsOpen] = useState(false);
+  const [thresholdInput, setThresholdInput] = useState(String(threshold));
+  const [isSavingThreshold, setIsSavingThreshold] = useState(false);
+  const [thresholdStatus, setThresholdStatus] = useState<string | null>(null);
+
+  async function handleThresholdSubmit(event: React.FormEvent) {
+    event.preventDefault();
+    const numeric = Number(thresholdInput);
+    if (!Number.isFinite(numeric) || numeric <= 0) {
+      setThresholdStatus("Please enter a valid positive INR amount.");
+      return;
+    }
+
+    setIsSavingThreshold(true);
+    setThresholdStatus(null);
+    try {
+      await onUpdateThreshold(numeric);
+      setThresholdStatus("Threshold updated");
+    } catch {
+      setThresholdStatus("Failed to update threshold");
+    } finally {
+      setIsSavingThreshold(false);
+    }
+  }
+
+  function togglePanel() {
+    setThresholdInput(String(threshold));
+    setThresholdStatus(null);
+    setIsOpen((prev) => !prev);
+  }
+
+  return (
+    <div className="relative">
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={togglePanel}
+        aria-expanded={isOpen}
+        aria-label={`Notifications, ${unreadCount} unread`}
+        className="relative"
+      >
+        <Bell className="h-4 w-4" />
+        <span className="hidden sm:inline">Alerts</span>
+        {unreadCount > 0 && (
+          <span className="inline-flex min-w-5 items-center justify-center rounded-full bg-red-600 px-1.5 py-0.5 text-[11px] font-semibold text-white">
+            {unreadCount}
+          </span>
+        )}
+      </Button>
+
+      {isOpen && (
+        <div
+          role="region"
+          aria-label="Expense notifications and threshold settings"
+          className="absolute right-0 z-40 mt-2 w-[min(92vw,24rem)] rounded-2xl border border-slate-200 bg-white shadow-xl"
+        >
+          <div className="border-b border-slate-200 p-4">
+            <div className="flex items-center justify-between">
+              <h2 className="text-sm font-semibold text-slate-900">Expense Alerts</h2>
+              <Badge variant={unreadCount > 0 ? "alert" : "neutral"}>
+                {unreadCount} unread
+              </Badge>
+            </div>
+
+            <form onSubmit={handleThresholdSubmit} className="mt-3 space-y-2">
+              <label
+                htmlFor="expense-threshold"
+                className="flex items-center gap-1.5 text-xs font-medium text-slate-700"
+              >
+                <SlidersHorizontal className="h-3.5 w-3.5 text-teal-700" />
+                Single-Expense Alert Threshold (INR)
+              </label>
+              <div className="flex gap-2">
+                <Input
+                  id="expense-threshold"
+                  name="expenseAlertThreshold"
+                  type="number"
+                  min={1}
+                  step="any"
+                  value={thresholdInput}
+                  onChange={(e) => setThresholdInput(e.target.value)}
+                  className="min-h-9 py-1 text-sm"
+                />
+                <Button type="submit" size="sm" disabled={isSavingThreshold}>
+                  {isSavingThreshold ? "Saving..." : "Save"}
+                </Button>
+              </div>
+              {thresholdStatus && (
+                <p aria-live="polite" className="text-xs text-teal-700">
+                  {thresholdStatus}
+                </p>
+              )}
+            </form>
+          </div>
+
+          <div className="max-h-80 divide-y divide-slate-100 overflow-y-auto">
+            {notifications.length === 0 ? (
+              <div className="p-6 text-center text-xs text-slate-500">
+                No threshold alerts yet. Expenses above {formatInr(threshold)} trigger an alert.
+              </div>
+            ) : (
+              notifications.map((item) => (
+                <div
+                  key={item.id}
+                  className={`p-3.5 transition-colors ${
+                    item.isRead ? "bg-white" : "bg-amber-50/50"
+                  }`}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div className="space-y-1">
+                      <p className="text-xs font-semibold text-slate-900">{item.title}</p>
+                      <p className="text-xs text-slate-600">{item.message}</p>
+                      <p className="text-[11px] text-slate-400">
+                        {item.category} · {formatDisplayDate(item.occurredAt)}
+                      </p>
+                    </div>
+                    {!item.isRead && (
+                      <button
+                        type="button"
+                        onClick={() => void onMarkRead(item.id)}
+                        aria-label={`Mark notification ${item.title} as read`}
+                        className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
+                      >
+                        <CheckCheck className="h-3.5 w-3.5 text-teal-700" />
+                        Read
+                      </button>
+                    )}
+                  </div>
+                </div>
+              ))
+            )}
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
