@@ -41,7 +41,7 @@ services:
       NODE_ENV: production
       LOG_LEVEL: info
       AUTH_SERVICE_PORT: 4001
-      AUTH_MONGO_URI: ${AUTH_MONGO_URI:-mongodb://mongodb:27017/fintrack_users}
+      AUTH_MONGO_URI: ${DOCKER_AUTH_MONGO_URI:-mongodb://mongodb:27017/fintrack_users}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
       JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-in-prod-32}
       JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
@@ -68,7 +68,7 @@ services:
       NODE_ENV: production
       LOG_LEVEL: info
       TRANSACTION_SERVICE_PORT: 4002
-      TRANSACTION_MONGO_URI: ${TRANSACTION_MONGO_URI:-mongodb://mongodb:27017/fintrack_transactions}
+      TRANSACTION_MONGO_URI: ${DOCKER_TRANSACTION_MONGO_URI:-mongodb://mongodb:27017/fintrack_transactions}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-fintrack}:${RABBITMQ_PASSWORD:-fintrack_local_pass}@rabbitmq:5672
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-gateway-token}
@@ -94,7 +94,7 @@ services:
       NODE_ENV: production
       LOG_LEVEL: info
       NOTIFICATION_SERVICE_PORT: 4003
-      NOTIFICATION_MONGO_URI: ${NOTIFICATION_MONGO_URI:-mongodb://mongodb:27017/fintrack_notifications}
+      NOTIFICATION_MONGO_URI: ${DOCKER_NOTIFICATION_MONGO_URI:-mongodb://mongodb:27017/fintrack_notifications}
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-fintrack}:${RABBITMQ_PASSWORD:-fintrack_local_pass}@rabbitmq:5672
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
       DEFAULT_EXPENSE_THRESHOLD: ${DEFAULT_EXPENSE_THRESHOLD:-10000}
