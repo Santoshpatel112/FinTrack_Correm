@@ -1,0 +1,11 @@
+apiVersion: 1
+
+providers:
+  - name: FinTrack Dashboards
+    orgId: 1
+    folder: FinTrack
+    type: file
+    disableDeletion: false
+    updateIntervalSeconds: 30
+    options:
+      path: /var/lib/grafana/dashboards

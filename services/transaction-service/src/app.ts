@@ -7,6 +7,7 @@ import { TransactionController } from "./controllers/transaction.controller";
 import type { IEventPublisher } from "./messaging/rabbitmq.publisher";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { requestContextMiddleware } from "./middleware/request-context";
+import { createTransactionMetrics } from "./observability/metrics";
 import {
   type ITransactionRepository,
   MongooseTransactionRepository,
@@ -33,10 +34,17 @@ export function createTransactionApp(options: TransactionAppOptions): Express {
   );
   const controller = new TransactionController(transactionService);
   const checkDatabase = options.checkDatabase ?? isDatabaseConnected;
+  const metrics = createTransactionMetrics({
+    checkDatabase,
+    checkRabbitMq: () => options.eventPublisher.isConnected(),
+    checkRedis: () => summaryCache.isConnected(),
+    isTestEnv: options.env.NODE_ENV === "test",
+  });
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
   app.use(requestContextMiddleware);
+  app.use(metrics.middleware);
 
   app.get("/health", (_req, res) => {
     const dbConnected = options.env.NODE_ENV === "test" ? true : checkDatabase();
@@ -57,6 +65,10 @@ export function createTransactionApp(options: TransactionAppOptions): Express {
       },
     };
     res.status(dbConnected ? 200 : 503).json(payload);
+  });
+
+  app.get("/metrics", (req, res, next) => {
+    void metrics.handler(req, res).catch(next);
   });
 
   app.use("/transactions", createTransactionRouter(controller, options.env));

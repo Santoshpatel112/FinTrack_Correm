@@ -12,6 +12,7 @@ import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { createJwtAuthMiddleware } from "./middleware/jwt-auth";
 import { requestIdMiddleware, type GatewayRequest } from "./middleware/request-id";
 import { requireAdminMiddleware } from "./middleware/require-admin";
+import { createGatewayMetrics } from "./observability/metrics";
 import { createAdminRouter } from "./routes/admin.routes";
 import { createServiceProxies } from "./routes/proxy.routes";
 
@@ -82,13 +83,16 @@ export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
 
   app.use(requestIdMiddleware);
 
+  const metrics = createGatewayMetrics(env.NODE_ENV === "test");
+  app.use(metrics.middleware);
+
   app.use(
     rateLimit({
       windowMs: env.RATE_LIMIT_WINDOW_MS,
       max: env.RATE_LIMIT_MAX_REQUESTS,
       standardHeaders: true,
       legacyHeaders: false,
-      skip: (req) => req.path === "/health",
+      skip: (req) => req.path === "/health" || req.path === "/metrics",
       handler: (req, res) => {
         const gatewayReq = req as GatewayRequest;
         const payload: ApiErrorResponse = {
@@ -110,6 +114,10 @@ export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
       timestamp: new Date().toISOString(),
     };
     res.status(200).json(payload);
+  });
+
+  app.get("/metrics", (req, res, next) => {
+    void metrics.handler(req, res).catch(next);
   });
 
   app.get("/api/docs.json", (_req, res) => {

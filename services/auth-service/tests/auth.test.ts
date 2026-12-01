@@ -274,4 +274,15 @@ describe("Auth Service API", () => {
     expect(adminUsersRes.body.data.totalUsers).toBe(2);
     expect(adminUsersRes.body.data.users[0].passwordHash).toBeUndefined();
   });
+
+  it("GET /metrics exposes Prometheus service availability and HTTP counters", async () => {
+    const { app } = buildTestApp();
+    await request(app).get("/health");
+
+    const metricsRes = await request(app).get("/metrics");
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.text).toContain('fintrack_service_up{service="auth-service"} 1');
+    expect(metricsRes.text).toContain('fintrack_dependency_up{service="auth-service",dependency="mongodb"} 1');
+    expect(metricsRes.text).toContain('fintrack_http_requests_total{service="auth-service"');
+  });
 });

@@ -222,4 +222,16 @@ describe("API Gateway", () => {
       ]);
     }
   });
+
+  it("GET /metrics exposes Prometheus metrics for HTTP traffic and latency", async () => {
+    const env = loadGatewayEnv({ NODE_ENV: "test" });
+    const app = createGatewayApp(env);
+
+    await request(app).get("/health");
+    const metricsRes = await request(app).get("/metrics");
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.text).toContain('fintrack_service_up{service="api-gateway"} 1');
+    expect(metricsRes.text).toContain('fintrack_http_requests_total{service="api-gateway"');
+    expect(metricsRes.text).toContain("fintrack_http_request_duration_seconds");
+  });
 });

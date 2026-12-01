@@ -5,6 +5,7 @@ import type { AuthEnv } from "./config/env";
 import { AuthController } from "./controllers/auth.controller";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { requestContextMiddleware } from "./middleware/request-context";
+import { createAuthMetrics } from "./observability/metrics";
 import { type IAuthRepository, MongooseAuthRepository } from "./repositories/auth.repository";
 import { createAuthRouter } from "./routes/auth.routes";
 import { AuthService } from "./services/auth.service";
@@ -26,10 +27,12 @@ export function createAuthAppWithService(options: AuthAppOptions): AuthAppBundle
   const authService = new AuthService(repository, options.env);
   const authController = new AuthController(authService);
   const checkDatabase = options.checkDatabase ?? isDatabaseConnected;
+  const metrics = createAuthMetrics(checkDatabase, options.env.NODE_ENV === "test");
 
   app.disable("x-powered-by");
   app.use(express.json({ limit: "1mb" }));
   app.use(requestContextMiddleware);
+  app.use(metrics.middleware);
 
   app.get("/health", (_req, res) => {
     const dbConnected = options.env.NODE_ENV === "test" ? true : checkDatabase();
@@ -43,6 +46,10 @@ export function createAuthAppWithService(options: AuthAppOptions): AuthAppBundle
       },
     };
     res.status(dbConnected ? 200 : 503).json(payload);
+  });
+
+  app.get("/metrics", (req, res, next) => {
+    void metrics.handler(req, res).catch(next);
   });
 
   app.use("/", createAuthRouter(authController, options.env));

@@ -419,4 +419,15 @@ describe("Transaction Service API", () => {
     expect(adminRes.body.data.totalTransactions).toBe(1);
     expect(adminRes.body.data.totalIncomeVolume).toBe(50000);
   });
+
+  it("GET /metrics exposes dependency health and request metrics", async () => {
+    const { app } = buildTestApp();
+    await request(app).get("/health");
+
+    const metricsRes = await request(app).get("/metrics");
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.text).toContain('fintrack_service_up{service="transaction-service"} 1');
+    expect(metricsRes.text).toContain('fintrack_dependency_up{service="transaction-service",dependency="redis"} 1');
+    expect(metricsRes.text).toContain('fintrack_dependency_up{service="transaction-service",dependency="rabbitmq"} 1');
+  });
 });

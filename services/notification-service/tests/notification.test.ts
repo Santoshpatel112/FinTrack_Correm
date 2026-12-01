@@ -264,4 +264,15 @@ describe("Notification Service API & Event Processing", () => {
     expect(unreadListRes.body.data.items).toHaveLength(0);
     expect(unreadListRes.body.data.unreadCount).toBe(0);
   });
+
+  it("GET /metrics exposes RabbitMQ and HTTP error metrics", async () => {
+    const { app } = buildTestApp();
+    await request(app).get("/notifications"); // triggers 401 -> http_errors_total
+
+    const metricsRes = await request(app).get("/metrics");
+    expect(metricsRes.status).toBe(200);
+    expect(metricsRes.text).toContain('fintrack_service_up{service="notification-service"} 1');
+    expect(metricsRes.text).toContain('fintrack_dependency_up{service="notification-service",dependency="rabbitmq"} 1');
+    expect(metricsRes.text).toContain('fintrack_http_errors_total{service="notification-service"');
+  });
 });

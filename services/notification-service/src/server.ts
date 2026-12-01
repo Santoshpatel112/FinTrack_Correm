@@ -13,12 +13,17 @@ async function startServer(): Promise<void> {
   const env = loadNotificationEnv();
   await connectNotificationDatabase(env.NOTIFICATION_MONGO_URI);
 
-  const { app, notificationService } = createNotificationApp({ env });
+  let consumer: RabbitMqExpenseConsumer | null = null;
+
+  const { app, notificationService } = createNotificationApp({
+    env,
+    checkRabbitMq: () => consumer?.isConnected() ?? false,
+  });
   const httpServer = http.createServer(app);
   const socketServer = new SocketIoNotificationServer(httpServer, env);
   notificationService.setRealtimeEmitter(socketServer);
 
-  const consumer = new RabbitMqExpenseConsumer(env.RABBITMQ_URL, notificationService);
+  consumer = new RabbitMqExpenseConsumer(env.RABBITMQ_URL, notificationService);
   await consumer.connectAndConsume();
 
   httpServer.listen(env.NOTIFICATION_SERVICE_PORT, () => {
