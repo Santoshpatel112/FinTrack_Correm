@@ -4,16 +4,11 @@ import {
   AUTHENTICATED_USER_EMAIL_HEADER,
   AUTHENTICATED_USER_ID_HEADER,
   INTERNAL_SERVICE_TOKEN_HEADER,
+  type AccessTokenClaims,
 } from "@fintrack/shared-contracts";
 import type { NotificationEnv } from "../config/env";
 import { AppError } from "../utils/app-error";
 import type { AuthenticatedRequest } from "./request-context";
-
-interface AccessTokenClaims {
-  sub: string;
-  email?: string;
-  tokenType: string;
-}
 
 export function createAuthenticateMiddleware(env: NotificationEnv) {
   return (req: AuthenticatedRequest, _res: Response, next: NextFunction): void => {

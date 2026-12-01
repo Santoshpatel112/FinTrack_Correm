@@ -26,10 +26,23 @@ export type RegisterInput = z.infer<typeof registerSchema>;
 export type LoginInput = z.infer<typeof loginSchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 
+export const USER_ROLES = ["USER", "ADMIN"] as const;
+export const userRoleSchema = z.enum(USER_ROLES);
+export type UserRole = z.infer<typeof userRoleSchema>;
+
+export interface AccessTokenClaims {
+  sub: string;
+  email: string;
+  name?: string;
+  role?: UserRole;
+  tokenType: "access";
+}
+
 export interface UserProfile {
   id: string;
   name: string;
   email: string;
+  role?: UserRole;
   createdAt: string;
 }
 

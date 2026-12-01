@@ -1,14 +1,8 @@
 import type { NextFunction, Response } from "express";
 import jwt from "jsonwebtoken";
-import type { ApiErrorResponse } from "@fintrack/shared-contracts";
+import type { AccessTokenClaims, ApiErrorResponse } from "@fintrack/shared-contracts";
 import type { GatewayEnv } from "../config/env";
 import type { GatewayRequest } from "./request-id";
-
-interface AccessTokenPayload {
-  sub: string;
-  email: string;
-  tokenType: string;
-}
 
 export function createJwtAuthMiddleware(env: GatewayEnv) {
   return (req: GatewayRequest, res: Response, next: NextFunction): void => {
@@ -26,7 +20,7 @@ export function createJwtAuthMiddleware(env: GatewayEnv) {
 
     const token = authHeader.slice(7).trim();
     try {
-      const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenPayload;
+      const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET) as AccessTokenClaims;
       if (decoded.tokenType !== "access" || !decoded.sub) {
         throw new Error("Invalid token type");
       }

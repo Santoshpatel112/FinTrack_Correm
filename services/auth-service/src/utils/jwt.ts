@@ -1,13 +1,7 @@
 import { randomUUID } from "node:crypto";
 import jwt, { type SignOptions } from "jsonwebtoken";
+import type { AccessTokenClaims } from "@fintrack/shared-contracts";
 import { AppError } from "./app-error";
-
-export interface AccessTokenClaims {
-  sub: string;
-  email: string;
-  name: string;
-  tokenType: "access";
-}
 
 export interface RefreshTokenClaims {
   sub: string;

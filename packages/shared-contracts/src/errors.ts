@@ -27,4 +27,5 @@ export interface HealthCheckResponse {
 export const REQUEST_ID_HEADER = "x-request-id";
 export const AUTHENTICATED_USER_ID_HEADER = "x-user-id";
 export const AUTHENTICATED_USER_EMAIL_HEADER = "x-user-email";
+export const AUTHENTICATED_USER_ROLE_HEADER = "x-user-role";
 export const INTERNAL_SERVICE_TOKEN_HEADER = "x-internal-token";
