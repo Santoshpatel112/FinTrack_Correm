@@ -1,0 +1,193 @@
+# FinTrack — Personal Finance & Expense Alert Microservices
+
+FinTrack is a full-stack personal finance tracker built with a **TypeScript microservices architecture**, **Next.js App Router**, **Express.js**, **MongoDB (database-per-service)**, **RabbitMQ**, **Docker**, and **GitHub Actions CI/CD**.
+
+Users can register and sign in, record/edit/delete income and expense transactions in INR (`₹`), filter and paginate their ledger by month/type/category, view monthly income/expense/balance summaries and category spending charts, and configure single-expense alert thresholds that generate asynchronous in-app notifications.
+
+---
+
+## Architecture
+
+```mermaid
+flowchart LR
+  FE["Next.js Frontend (Vercel)<br/>Port 3000"] -->|HTTPS| GW["API Gateway<br/>JWT · CORS · Rate Limit · Swagger<br/>Port 4000"]
+
+  GW -->|/api/auth/*| AUTH["Auth Service<br/>Register · Login · Refresh Rotation<br/>Port 4001"]
+  GW -->|/api/transactions/*| TX["Transaction Service<br/>CRUD · Filters · Monthly Summary<br/>Port 4002"]
+  GW -->|/api/notifications/*| NOTIF["Notification Service<br/>Alerts · Threshold Settings<br/>Port 4003"]
+
+  AUTH --> DB1[("MongoDB<br/>fintrack_users")]
+  TX --> DB2[("MongoDB<br/>fintrack_transactions")]
+  NOTIF --> DB3[("MongoDB<br/>fintrack_notifications")]
+
+  TX -->|expense.created| RMQ[["RabbitMQ<br/>fintrack.events + DLX/DLQ"]]
+  RMQ -->|notification.expense.created| NOTIF
+```
+
+### Key Architectural Boundaries
+
+- **Single Public Entry Point**: The Next.js frontend communicates **exclusively** with the API Gateway (`NEXT_PUBLIC_API_GATEWAY_URL`). It never calls downstream services directly.
+- **Database Ownership**: Every microservice owns its own isolated MongoDB database (`fintrack_users`, `fintrack_transactions`, `fintrack_notifications`). No service reads or writes another service's database.
+- **Trusted Identity Propagation**: The API Gateway verifies the Bearer JWT, strips any client-supplied `x-user-id` / `x-user-email` / `x-internal-token` headers to prevent spoofing, and forwards verified identity headers + a generated/propagated `x-request-id` to downstream services.
+- **Non-Blocking Event-Driven Alerts**: When a user logs an `expense`, `transaction-service` publishes an `ExpenseCreated` event to RabbitMQ asynchronously so alert processing never delays the transaction HTTP response.
+
+---
+
+## Services & Ports
+
+| Unit | Path | Port | Database | Responsibilities |
+| :--- | :--- | :--- | :--- | :--- |
+| **Frontend** | `frontend/` | `3000` | None | Next.js App Router, Tailwind CSS, React Hook Form + Zod, Recharts dashboard, notification bell |
+| **API Gateway** | `gateway/` | `4000` | None | Routing, JWT verification, CORS, rate limiting, `x-request-id` tracing, Swagger UI (`/api/docs`) |
+| **Auth Service** | `services/auth-service/` | `4001` | `fintrack_users` | Registration, login, bcrypt password hashing, JWT access + rotating refresh tokens with reuse detection |
+| **Transaction Service** | `services/transaction-service/` | `4002` | `fintrack_transactions` | Transaction CRUD, ownership checks, DB-level filters & pagination, monthly aggregation summary, RabbitMQ producer |
+| **Notification Service** | `services/notification-service/` | `4003` | `fintrack_notifications` | RabbitMQ consumer with retries & DLQ, idempotent `eventId` tracking, threshold alerts, read status |
+| **Shared Contracts** | `packages/shared-contracts/` | — | — | Shared Zod schemas, inferred TypeScript types, RabbitMQ event contracts, API error/health contracts |
+
+---
+
+## Message Broker Choice: RabbitMQ
+
+FinTrack uses **RabbitMQ** (`amqplib` + CloudAMQP in production) over Redis Pub/Sub or Kafka because:
+
+1. **Delivery Guarantees & Dead-Lettering**: Unlike fire-and-forget Redis Pub/Sub, RabbitMQ provides durable topic exchanges (`fintrack.events`), persistent messages, explicit consumer acknowledgements (`ack`/`nack`), a TTL-based retry queue (`notification.expense.created.retry`), and a Dead-Letter Queue (`notification.expense.created.dlq`) so failed notifications are never silently dropped.
+2. **Operational Simplicity**: Compared to Kafka, RabbitMQ requires far less memory and operational overhead on free-tier hosting (CloudAMQP Little Lemur free tier or a single container in `docker-compose.yml`), while remaining clean to scale with consumer prefetch.
+3. **Idempotent Consumption**: `notification-service` persists processed `eventId` records in a unique-indexed collection, safely handling at-least-once redeliveries without creating duplicate alerts.
+
+---
+
+## Local Setup
+
+### Option 1: Full Stack with Docker Compose (Recommended)
+
+1. Copy the environment template:
+   ```bash
+   cp .env.example .env
+   ```
+2. Start MongoDB, RabbitMQ, all 4 backend services, and the Next.js frontend:
+   ```bash
+   docker compose up --build
+   ```
+3. Seed the demo account (with 3 months of sample INR income/expenses and threshold alerts):
+   ```bash
+   npm run seed
+   ```
+4. Open the application:
+   - **Frontend**: `http://localhost:3000`
+   - **API Gateway Health**: `http://localhost:4000/health`
+   - **Swagger API Docs**: `http://localhost:4000/api/docs`
+   - **RabbitMQ Management UI**: `http://localhost:15672` (`guest` / `guest`)
+
+### Option 2: Local Workspace Development (Without Docker for App Processes)
+
+1. Ensure MongoDB (`localhost:27017`) and RabbitMQ (`localhost:5672`) are running locally (or point `.env` to MongoDB Atlas + CloudAMQP).
+2. Install workspace dependencies and build shared contracts:
+   ```bash
+   npm install
+   npm run build:contracts
+   ```
+3. Run tests, lint, and typechecks across the monorepo:
+   ```bash
+   npm run lint
+   npm run typecheck
+   npm test
+   ```
+4. Start each service in separate terminals (or via a process manager):
+   ```bash
+   npm run dev --workspace=auth-service
+   npm run dev --workspace=transaction-service
+   npm run dev --workspace=notification-service
+   npm run dev --workspace=gateway
+   npm run dev --workspace=frontend
+   ```
+
+---
+
+## Demo Account
+
+After running `npm run seed` against your local or deployed API Gateway (`GATEWAY_URL=https://your-gateway-url npm run seed`):
+
+- **Email**: `demo@fintrack.in`
+- **Password**: `DemoUser@123`
+- **Default Expense Alert Threshold**: `₹10,000` (sample transactions span 3 months and include single expenses above ₹10,000 so alerts appear immediately).
+
+---
+
+## Environment Variables
+
+All configuration is loaded from environment variables (see [`.env.example`](.env.example)). Never commit `.env` or real secrets.
+
+| Variable | Description | Example |
+| :--- | :--- | :--- |
+| `NODE_ENV` | Runtime mode (`development` \| `test` \| `production`) | `development` |
+| `LOG_LEVEL` | Pino log level | `info` |
+| `GATEWAY_PORT` | Port for API Gateway | `4000` |
+| `AUTH_SERVICE_PORT` | Port for Auth Service | `4001` |
+| `TRANSACTION_SERVICE_PORT` | Port for Transaction Service | `4002` |
+| `NOTIFICATION_SERVICE_PORT` | Port for Notification Service | `4003` |
+| `JWT_ACCESS_SECRET` | Signing secret for short-lived access JWTs (min 16 chars) | `replace-with-strong-32-char-access-secret` |
+| `JWT_REFRESH_SECRET` | Signing secret for refresh JWTs (min 16 chars) | `replace-with-strong-32-char-refresh-secret` |
+| `JWT_ACCESS_EXPIRES_IN` | Access token TTL | `15m` |
+| `JWT_REFRESH_EXPIRES_IN` | Refresh token TTL | `7d` |
+| `BCRYPT_SALT_ROUNDS` | Bcrypt work factor | `10` |
+| `INTERNAL_SERVICE_TOKEN` | Shared header secret between Gateway and services | `replace-with-internal-gateway-token` |
+| `AUTH_MONGO_URI` | MongoDB connection string for `fintrack_users` | `mongodb://localhost:27017/fintrack_users` |
+| `TRANSACTION_MONGO_URI` | MongoDB connection string for `fintrack_transactions` | `mongodb://localhost:27017/fintrack_transactions` |
+| `NOTIFICATION_MONGO_URI` | MongoDB connection string for `fintrack_notifications` | `mongodb://localhost:27017/fintrack_notifications` |
+| `RABBITMQ_URL` | AMQP URI for RabbitMQ / CloudAMQP | `amqp://guest:guest@localhost:5672` |
+| `AUTH_SERVICE_URL` | Downstream Auth Service URL used by Gateway | `http://localhost:4001` |
+| `TRANSACTION_SERVICE_URL` | Downstream Transaction Service URL used by Gateway | `http://localhost:4002` |
+| `NOTIFICATION_SERVICE_URL` | Downstream Notification Service URL used by Gateway | `http://localhost:4003` |
+| `CORS_ORIGIN` | Allowed frontend origin(s) on API Gateway | `http://localhost:3000` |
+| `RATE_LIMIT_WINDOW_MS` | Gateway rate-limit window (ms) | `900000` |
+| `RATE_LIMIT_MAX_REQUESTS` | Max requests per window per IP | `300` |
+| `DEFAULT_EXPENSE_THRESHOLD` | Default single-expense alert threshold (INR) | `10000` |
+| `NEXT_PUBLIC_API_GATEWAY_URL` | Public Gateway URL consumed by Next.js frontend | `http://localhost:4000` |
+
+---
+
+## API Documentation
+
+- **OpenAPI Spec**: [`docs/openapi.yaml`](docs/openapi.yaml)
+- **Interactive Swagger UI**: Served directly by the API Gateway at `GET /api/docs` (and raw JSON at `GET /api/docs.json`).
+
+---
+
+## CI/CD Pipeline & Deployment
+
+### GitHub Actions (`.github/workflows/ci-cd.yml`)
+
+On every push and pull request to `main`, the pipeline executes a matrix across all 5 deployable units (`gateway`, `auth-service`, `transaction-service`, `notification-service`, `frontend`):
+
+1. **Install & Build Shared Contracts**: `npm ci && npm run build:contracts`
+2. **Lint & Typecheck**: `npm run lint` and `npm run typecheck`
+3. **Automated Tests**: Jest + Supertest suites for `gateway`, `auth-service`, `transaction-service`, and `notification-service` (any failure stops the pipeline)
+4. **Build & Docker Image**: Builds the production bundle and multi-stage Docker image per service
+5. **Container Registry Push** (on push to `main`): Pushes tagged images (`:latest` and `:<sha>`) to GitHub Container Registry (`ghcr.io`)
+6. **Auto-Deploy** (on push to `main`): Calls configured hosting deploy hooks (`RENDER_*_DEPLOY_HOOK`, `VERCEL_DEPLOY_HOOK`) stored in GitHub Repository Secrets.
+
+### Hosting Architecture & Cold-Start Behavior
+
+- **Frontend**: Vercel (`frontend/vercel.json`, connected to GitHub with `NEXT_PUBLIC_API_GATEWAY_URL` set to the public Gateway URL)
+- **Gateway & Microservices**: Render (via `render.yaml` Blueprint) or Railway using each service's `Dockerfile`
+- **Database**: MongoDB Atlas (three separate database names on the cluster: `fintrack_users`, `fintrack_transactions`, `fintrack_notifications`)
+- **Message Broker**: CloudAMQP (`amqps://...`)
+- **Cold-Start Note**: On Render's free tier, services spin down after 15 minutes of inactivity. The first request after idle may take **30–50 seconds** to wake the API Gateway and downstream service containers.
+
+---
+
+## Trade-offs & Future Improvements
+
+- **Refresh Token Storage**: Refresh tokens are persisted in `localStorage` on the client alongside short-lived access tokens so cross-origin deployment between Vercel (`*.vercel.app`) and Render (`*.onrender.com`) works without third-party cookie restrictions. In a custom-domain setup, `httpOnly`, `Secure`, `SameSite=Lax` cookies would harden XSS protection further.
+- **Near-Real-Time Notifications**: The frontend currently refreshes notifications on page load and polls briefly after creating a high-value expense. Adding Server-Sent Events (SSE) or WebSockets pushed from `notification-service` via the Gateway would provide instant push delivery.
+- **Summary Caching**: Monthly aggregations currently query MongoDB directly with compound indexes (`{ userId: 1, date: -1 }`). Adding a Redis cache invalidated by `transaction-service` mutations would reduce database load at higher scale.
+- **End-to-End Tests**: Adding Playwright E2E tests running against `docker compose` in CI would complement the existing Jest + Supertest service suites.
+
+---
+
+## AI Usage Policy Disclosure
+
+In accordance with the assignment's AI usage policy:
+
+- **Tools Used**: Antigravity IDE coding assistant (Gemini) was used for architectural planning, scaffolding TypeScript/Express/Next.js boilerplate, writing Zod contract schemas, authoring Jest + Supertest test cases, and generating Docker/CI configuration files.
+- **Verification & Ownership**: All service boundaries, API contracts, refresh token rotation & reuse detection logic, MongoDB aggregation month boundaries, RabbitMQ DLQ/idempotency handling, and frontend components were reviewed, tested locally (`npm test`, `npm run lint`, `npm run typecheck`, `npm run build`), and verified line by line.
