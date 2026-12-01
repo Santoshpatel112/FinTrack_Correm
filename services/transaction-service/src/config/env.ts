@@ -9,6 +9,8 @@ const transactionEnvSchema = z.object({
     .min(1)
     .default("mongodb://localhost:27017/fintrack_transactions"),
   RABBITMQ_URL: z.string().min(1).default("amqp://guest:guest@localhost:5672"),
+  REDIS_URL: z.string().optional(),
+  SUMMARY_CACHE_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   JWT_ACCESS_SECRET: z.string().min(16, "JWT_ACCESS_SECRET must be at least 16 characters"),
   INTERNAL_SERVICE_TOKEN: z.string().optional(),
 });

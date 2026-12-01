@@ -1,5 +1,6 @@
 import express, { type Express } from "express";
 import type { HealthCheckResponse } from "@fintrack/shared-contracts";
+import { type ISummaryCache, NoopSummaryCache } from "./cache/summary.cache";
 import { isDatabaseConnected } from "./config/database";
 import type { TransactionEnv } from "./config/env";
 import { TransactionController } from "./controllers/transaction.controller";
@@ -17,13 +18,19 @@ export interface TransactionAppOptions {
   env: TransactionEnv;
   repository?: ITransactionRepository;
   eventPublisher: IEventPublisher;
+  summaryCache?: ISummaryCache;
   checkDatabase?: () => boolean;
 }
 
 export function createTransactionApp(options: TransactionAppOptions): Express {
   const app = express();
   const repository = options.repository ?? new MongooseTransactionRepository();
-  const transactionService = new TransactionService(repository, options.eventPublisher);
+  const summaryCache = options.summaryCache ?? new NoopSummaryCache();
+  const transactionService = new TransactionService(
+    repository,
+    options.eventPublisher,
+    summaryCache
+  );
   const controller = new TransactionController(transactionService);
   const checkDatabase = options.checkDatabase ?? isDatabaseConnected;
 
@@ -35,6 +42,8 @@ export function createTransactionApp(options: TransactionAppOptions): Express {
     const dbConnected = options.env.NODE_ENV === "test" ? true : checkDatabase();
     const brokerConnected =
       options.env.NODE_ENV === "test" ? true : options.eventPublisher.isConnected();
+    const redisConnected =
+      options.env.NODE_ENV === "test" ? true : summaryCache.isConnected();
 
     const payload: HealthCheckResponse = {
       success: true,
@@ -44,6 +53,7 @@ export function createTransactionApp(options: TransactionAppOptions): Express {
       dependencies: {
         mongodb: dbConnected ? "connected" : "disconnected",
         rabbitmq: brokerConnected ? "connected" : "disconnected",
+        redis: redisConnected ? "connected" : "disconnected",
       },
     };
     res.status(dbConnected ? 200 : 503).json(payload);
