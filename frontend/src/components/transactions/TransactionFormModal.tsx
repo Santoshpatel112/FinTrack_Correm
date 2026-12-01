@@ -76,15 +76,15 @@ export function TransactionFormModal({
     }
   }, [open, editingTransaction, reset]);
 
-  async function onSubmit(values: CreateTransactionInput) {
+  async function onSubmit(formValues: CreateTransactionInput) {
     setServerError(null);
     try {
-      const normalized: CreateTransactionInput = {
-        ...values,
-        date: new Date(`${values.date.slice(0, 10)}T10:00:00.000Z`).toISOString(),
-        note: values.note?.trim() ? values.note.trim() : undefined,
+      const transactionPayload: CreateTransactionInput = {
+        ...formValues,
+        date: new Date(`${formValues.date.slice(0, 10)}T10:00:00.000Z`).toISOString(),
+        note: formValues.note?.trim() ? formValues.note.trim() : undefined,
       };
-      await onSave(normalized, editingTransaction?.id);
+      await onSave(transactionPayload, editingTransaction?.id);
       onClose();
     } catch (error) {
       if (error instanceof ApiClientError) {
@@ -172,9 +172,9 @@ export function TransactionFormModal({
               aria-describedby={errors.category ? "tx-category-error" : undefined}
               {...register("category")}
             >
-              {TRANSACTION_CATEGORIES.map((cat) => (
-                <option key={cat} value={cat}>
-                  {cat}
+              {TRANSACTION_CATEGORIES.map((categoryName) => (
+                <option key={categoryName} value={categoryName}>
+                  {categoryName}
                 </option>
               ))}
             </Select>

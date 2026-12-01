@@ -36,13 +36,13 @@ export function AuthForm({ mode }: AuthFormProps) {
     reValidateMode: "onChange",
   });
 
-  async function onSubmit(values: RegisterInput | LoginInput) {
+  async function onSubmit(credentials: RegisterInput | LoginInput) {
     setServerError(null);
     try {
       if (isRegister) {
-        await fintrackApi.register(values as RegisterInput);
+        await fintrackApi.register(credentials as RegisterInput);
       } else {
-        await fintrackApi.login(values as LoginInput);
+        await fintrackApi.login(credentials as LoginInput);
       }
       router.replace("/");
     } catch (error) {
