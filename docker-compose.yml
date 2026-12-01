@@ -1,0 +1,153 @@
+services:
+  mongodb:
+    image: mongo:7
+    container_name: fintrack-mongodb
+    ports:
+      - "27017:27017"
+    volumes:
+      - fintrack_mongo_data:/data/db
+    healthcheck:
+      test: ["CMD", "mongosh", "--eval", "db.adminCommand('ping')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  rabbitmq:
+    image: rabbitmq:3-management-alpine
+    container_name: fintrack-rabbitmq
+    ports:
+      - "5672:5672"
+      - "15672:15672"
+    healthcheck:
+      test: ["CMD", "rabbitmq-diagnostics", "-q", "ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+
+  auth-service:
+    build:
+      context: .
+      dockerfile: services/auth-service/Dockerfile
+    container_name: fintrack-auth-service
+    ports:
+      - "4001:4001"
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      AUTH_SERVICE_PORT: 4001
+      AUTH_MONGO_URI: ${AUTH_MONGO_URI:-mongodb://mongodb:27017/fintrack_users}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET:-local-dev-refresh-secret-change-in-prod-32}
+      JWT_ACCESS_EXPIRES_IN: ${JWT_ACCESS_EXPIRES_IN:-15m}
+      JWT_REFRESH_EXPIRES_IN: ${JWT_REFRESH_EXPIRES_IN:-7d}
+      BCRYPT_SALT_ROUNDS: ${BCRYPT_SALT_ROUNDS:-10}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-gateway-token}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4001/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  transaction-service:
+    build:
+      context: .
+      dockerfile: services/transaction-service/Dockerfile
+    container_name: fintrack-transaction-service
+    ports:
+      - "4002:4002"
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      TRANSACTION_SERVICE_PORT: 4002
+      TRANSACTION_MONGO_URI: ${TRANSACTION_MONGO_URI:-mongodb://mongodb:27017/fintrack_transactions}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-gateway-token}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4002/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  notification-service:
+    build:
+      context: .
+      dockerfile: services/notification-service/Dockerfile
+    container_name: fintrack-notification-service
+    ports:
+      - "4003:4003"
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      NOTIFICATION_SERVICE_PORT: 4003
+      NOTIFICATION_MONGO_URI: ${NOTIFICATION_MONGO_URI:-mongodb://mongodb:27017/fintrack_notifications}
+      RABBITMQ_URL: ${RABBITMQ_URL:-amqp://guest:guest@rabbitmq:5672}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
+      DEFAULT_EXPENSE_THRESHOLD: ${DEFAULT_EXPENSE_THRESHOLD:-10000}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-gateway-token}
+    depends_on:
+      mongodb:
+        condition: service_healthy
+      rabbitmq:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4003/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  gateway:
+    build:
+      context: .
+      dockerfile: gateway/Dockerfile
+    container_name: fintrack-gateway
+    ports:
+      - "4000:4000"
+    environment:
+      NODE_ENV: production
+      LOG_LEVEL: info
+      GATEWAY_PORT: 4000
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
+      AUTH_SERVICE_URL: http://auth-service:4001
+      TRANSACTION_SERVICE_URL: http://transaction-service:4002
+      NOTIFICATION_SERVICE_URL: http://notification-service:4003
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-gateway-token}
+    depends_on:
+      auth-service:
+        condition: service_healthy
+      transaction-service:
+        condition: service_healthy
+      notification-service:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "wget", "-qO-", "http://localhost:4000/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+      args:
+        NEXT_PUBLIC_API_GATEWAY_URL: ${NEXT_PUBLIC_API_GATEWAY_URL:-http://localhost:4000}
+    container_name: fintrack-frontend
+    ports:
+      - "3000:3000"
+    environment:
+      NODE_ENV: production
+    depends_on:
+      gateway:
+        condition: service_healthy
+
+volumes:
+  fintrack_mongo_data:
