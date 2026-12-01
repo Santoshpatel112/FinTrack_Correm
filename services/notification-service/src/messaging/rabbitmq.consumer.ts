@@ -97,7 +97,7 @@ export class RabbitMqExpenseConsumer implements IEventConsumer {
     }
   }
 
-  private async handleMessage(channel: Channel, msg: ConsumeMessage): Promise<void> {
+  public async handleMessage(channel: Channel, msg: ConsumeMessage): Promise<void> {
     const requestId = msg.properties.headers?.["x-request-id"] as string | undefined;
     const retryCount = Number(msg.properties.headers?.["x-retry-count"] ?? 0);
 
