@@ -1,0 +1,58 @@
+import express, { type Express } from "express";
+import type { HealthCheckResponse } from "@fintrack/shared-contracts";
+import { isDatabaseConnected } from "./config/database";
+import type { TransactionEnv } from "./config/env";
+import { TransactionController } from "./controllers/transaction.controller";
+import type { IEventPublisher } from "./messaging/rabbitmq.publisher";
+import { errorHandler, notFoundHandler } from "./middleware/error-handler";
+import { requestContextMiddleware } from "./middleware/request-context";
+import {
+  type ITransactionRepository,
+  MongooseTransactionRepository,
+} from "./repositories/transaction.repository";
+import { createTransactionRouter } from "./routes/transaction.routes";
+import { TransactionService } from "./services/transaction.service";
+
+export interface TransactionAppOptions {
+  env: TransactionEnv;
+  repository?: ITransactionRepository;
+  eventPublisher: IEventPublisher;
+  checkDatabase?: () => boolean;
+}
+
+export function createTransactionApp(options: TransactionAppOptions): Express {
+  const app = express();
+  const repository = options.repository ?? new MongooseTransactionRepository();
+  const transactionService = new TransactionService(repository, options.eventPublisher);
+  const controller = new TransactionController(transactionService);
+  const checkDatabase = options.checkDatabase ?? isDatabaseConnected;
+
+  app.disable("x-powered-by");
+  app.use(express.json({ limit: "1mb" }));
+  app.use(requestContextMiddleware);
+
+  app.get("/health", (_req, res) => {
+    const dbConnected = options.env.NODE_ENV === "test" ? true : checkDatabase();
+    const brokerConnected =
+      options.env.NODE_ENV === "test" ? true : options.eventPublisher.isConnected();
+
+    const payload: HealthCheckResponse = {
+      success: true,
+      service: "transaction-service",
+      status: dbConnected ? "ok" : "degraded",
+      timestamp: new Date().toISOString(),
+      dependencies: {
+        mongodb: dbConnected ? "connected" : "disconnected",
+        rabbitmq: brokerConnected ? "connected" : "disconnected",
+      },
+    };
+    res.status(dbConnected ? 200 : 503).json(payload);
+  });
+
+  app.use("/transactions", createTransactionRouter(controller, options.env));
+
+  app.use(notFoundHandler);
+  app.use(errorHandler);
+
+  return app;
+}

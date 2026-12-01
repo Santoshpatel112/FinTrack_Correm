@@ -17,7 +17,8 @@
     "format": "prettier --write .",
     "format:check": "prettier --check .",
     "typecheck": "npm run build:contracts && npm run typecheck --workspaces --if-present",
-    "test": "npm run build:contracts && npm run test --workspace=gateway --workspace=auth-service --workspace=transaction-service --workspace=notification-service"
+    "test": "npm run build:contracts && npm run test --workspace=gateway --workspace=auth-service --workspace=transaction-service --workspace=notification-service",
+    "seed": "node scripts/seed-demo.mjs"
   },
   "devDependencies": {
     "@eslint/js": "^9.18.0",

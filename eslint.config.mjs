@@ -28,5 +28,18 @@ export default tseslint.config(
       "no-console": "error",
     },
   },
+  {
+    files: ["scripts/**/*.mjs"],
+    rules: {
+      "no-console": "off",
+    },
+    languageOptions: {
+      globals: {
+        console: "readonly",
+        process: "readonly",
+        fetch: "readonly",
+      },
+    },
+  },
   eslintConfigPrettier
 );
