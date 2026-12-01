@@ -3,8 +3,10 @@ import type { NextFunction, Request, Response } from "express";
 import {
   AUTHENTICATED_USER_EMAIL_HEADER,
   AUTHENTICATED_USER_ID_HEADER,
+  AUTHENTICATED_USER_ROLE_HEADER,
   INTERNAL_SERVICE_TOKEN_HEADER,
   REQUEST_ID_HEADER,
+  type UserRole,
 } from "@fintrack/shared-contracts";
 import { logger } from "../config/logger";
 
@@ -13,6 +15,7 @@ export interface GatewayRequest extends Request {
   authenticatedUser?: {
     id: string;
     email: string;
+    role: UserRole;
   };
 }
 
@@ -24,6 +27,7 @@ export function requestIdMiddleware(
   // Strip client-supplied identity headers to prevent header spoofing downstream
   delete req.headers[AUTHENTICATED_USER_ID_HEADER];
   delete req.headers[AUTHENTICATED_USER_EMAIL_HEADER];
+  delete req.headers[AUTHENTICATED_USER_ROLE_HEADER];
   delete req.headers[INTERNAL_SERVICE_TOKEN_HEADER];
 
   const incomingId = req.header(REQUEST_ID_HEADER);

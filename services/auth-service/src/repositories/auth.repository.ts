@@ -1,3 +1,4 @@
+import type { UserRole } from "@fintrack/shared-contracts";
 import { UserModel } from "../models/user.model";
 import { RefreshTokenModel } from "../models/refresh-token.model";
 
@@ -6,6 +7,7 @@ export interface StoredUser {
   name: string;
   email: string;
   passwordHash: string;
+  role: UserRole;
   createdAt: Date;
 }
 
@@ -21,7 +23,18 @@ export interface StoredRefreshToken {
 export interface IAuthRepository {
   findUserByEmail(email: string): Promise<StoredUser | null>;
   findUserById(userId: string): Promise<StoredUser | null>;
-  createUser(input: { name: string; email: string; passwordHash: string }): Promise<StoredUser>;
+  createUser(input: {
+    name: string;
+    email: string;
+    passwordHash: string;
+    role?: UserRole;
+  }): Promise<StoredUser>;
+  upsertAdminUser(input: {
+    name: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<StoredUser>;
+  listUsers(): Promise<StoredUser[]>;
   saveRefreshToken(input: {
     tokenId: string;
     userId: string;
@@ -33,48 +46,68 @@ export interface IAuthRepository {
   revokeAllUserRefreshTokens(userId: string): Promise<void>;
 }
 
+function mapUser(doc: {
+  _id: { toString(): string };
+  name: string;
+  email: string;
+  passwordHash: string;
+  role?: UserRole;
+  createdAt: Date;
+}): StoredUser {
+  return {
+    id: doc._id.toString(),
+    name: doc.name,
+    email: doc.email,
+    passwordHash: doc.passwordHash,
+    role: doc.role ?? "USER",
+    createdAt: doc.createdAt,
+  };
+}
+
 export class MongooseAuthRepository implements IAuthRepository {
   async findUserByEmail(email: string): Promise<StoredUser | null> {
     const doc = await UserModel.findOne({ email: email.toLowerCase() }).lean();
-    if (!doc) return null;
-    return {
-      id: doc._id.toString(),
-      name: doc.name,
-      email: doc.email,
-      passwordHash: doc.passwordHash,
-      createdAt: doc.createdAt,
-    };
+    return doc ? mapUser(doc) : null;
   }
 
   async findUserById(userId: string): Promise<StoredUser | null> {
     const doc = await UserModel.findById(userId).lean();
-    if (!doc) return null;
-    return {
-      id: doc._id.toString(),
-      name: doc.name,
-      email: doc.email,
-      passwordHash: doc.passwordHash,
-      createdAt: doc.createdAt,
-    };
+    return doc ? mapUser(doc) : null;
   }
 
   async createUser(input: {
     name: string;
     email: string;
     passwordHash: string;
+    role?: UserRole;
   }): Promise<StoredUser> {
     const doc = await UserModel.create({
       name: input.name,
       email: input.email.toLowerCase(),
       passwordHash: input.passwordHash,
+      role: input.role ?? "USER",
     });
-    return {
-      id: doc._id.toString(),
-      name: doc.name,
-      email: doc.email,
-      passwordHash: doc.passwordHash,
-      createdAt: doc.createdAt,
-    };
+    return mapUser(doc);
+  }
+
+  async upsertAdminUser(input: {
+    name: string;
+    email: string;
+    passwordHash: string;
+  }): Promise<StoredUser> {
+    const doc = await UserModel.findOneAndUpdate(
+      { email: input.email.toLowerCase() },
+      {
+        $set: { role: "ADMIN", name: input.name, passwordHash: input.passwordHash },
+      },
+      { new: true, upsert: true }
+    ).lean();
+    return mapUser(doc);
+  }
+
+  async listUsers(): Promise<StoredUser[]> {
+    const docs = await UserModel.find({}).sort({ createdAt: -1 }).lean();
+    return docs.map((doc) => mapUser(doc));
   }
 
   async saveRefreshToken(input: {

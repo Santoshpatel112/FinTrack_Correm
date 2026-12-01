@@ -1,9 +1,11 @@
 import mongoose, { Schema, type Document } from "mongoose";
+import { USER_ROLES, type UserRole } from "@fintrack/shared-contracts";
 
 export interface UserDocument extends Document {
   name: string;
   email: string;
   passwordHash: string;
+  role: UserRole;
   createdAt: Date;
   updatedAt: Date;
 }
@@ -28,6 +30,12 @@ const userSchema = new Schema<UserDocument>(
     passwordHash: {
       type: String,
       required: true,
+    },
+    role: {
+      type: String,
+      enum: USER_ROLES,
+      default: "USER",
+      index: true,
     },
   },
   {

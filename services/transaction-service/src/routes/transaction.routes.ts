@@ -8,6 +8,7 @@ import {
 import type { TransactionEnv } from "../config/env";
 import type { TransactionController } from "../controllers/transaction.controller";
 import { createAuthenticateMiddleware } from "../middleware/authenticate";
+import { requireAdminMiddleware } from "../middleware/require-admin";
 import { validateBody, validateQuery } from "../middleware/validate";
 
 export function createTransactionRouter(
@@ -19,7 +20,8 @@ export function createTransactionRouter(
 
   router.use(authenticate);
 
-  // Register /summary before /:id so "summary" is never captured as an ID parameter
+  // Register static paths before /:id so "summary" and "admin" are never parsed as IDs
+  router.get("/admin/stats", requireAdminMiddleware, controller.adminStats);
   router.get("/summary", validateQuery(monthlySummaryQuerySchema), controller.summary);
   router.get("/", validateQuery(transactionFilterSchema), controller.list);
   router.post("/", validateBody(createTransactionSchema), controller.create);

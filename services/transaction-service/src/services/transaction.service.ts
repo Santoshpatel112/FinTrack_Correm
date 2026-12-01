@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import type {
+  AdminTransactionStats,
   CreateTransactionInput,
   ExpenseCreatedEvent,
   MonthlySummaryResponse,
@@ -144,5 +145,9 @@ export class TransactionService {
     }
 
     return computedSummary;
+  }
+
+  async getAdminStats(): Promise<AdminTransactionStats> {
+    return this.transactionRepository.getAdminStats();
   }
 }

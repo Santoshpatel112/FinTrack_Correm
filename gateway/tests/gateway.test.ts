@@ -126,4 +126,100 @@ describe("API Gateway", () => {
     expect(res.body.success).toBe(false);
     expect(res.body.message).toContain("auth-service");
   });
+
+  it("blocks ordinary USER from GET /api/admin/overview even when spoofing x-user-role header", async () => {
+    const env = loadGatewayEnv({ NODE_ENV: "test" });
+    const app = createGatewayApp(env);
+
+    const userToken = jwt.sign(
+      { sub: "user-123", email: "user@fintrack.in", name: "Standard User", role: "USER", tokenType: "access" },
+      env.JWT_ACCESS_SECRET,
+      { expiresIn: "15m" }
+    );
+
+    const res = await request(app)
+      .get("/api/admin/overview")
+      .set("Authorization", `Bearer ${userToken}`)
+      .set("x-user-role", "ADMIN");
+
+    expect(res.status).toBe(403);
+    expect(res.body.success).toBe(false);
+  });
+
+  it("aggregates overview stats across services when caller holds ADMIN role", async () => {
+    const startJsonMock = (payload: unknown): Promise<{ server: http.Server; url: string; captured: CapturedRequest[] }> =>
+      new Promise((resolve) => {
+        const captured: CapturedRequest[] = [];
+        const server = http.createServer((req: IncomingMessage, res: ServerResponse) => {
+          captured.push({ url: req.url, method: req.method, headers: req.headers });
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(JSON.stringify({ success: true, data: payload }));
+        });
+        server.listen(0, "127.0.0.1", () => {
+          const address = server.address();
+          const port = typeof address === "object" && address ? address.port : 0;
+          resolve({ server, url: `http://127.0.0.1:${port}`, captured });
+        });
+      });
+
+    const mockAuth = await startJsonMock({
+      totalUsers: 2,
+      users: [
+        {
+          id: "admin-1",
+          name: "Platform Admin",
+          email: "admin@fintrack.in",
+          role: "ADMIN",
+          createdAt: "2026-04-01T00:00:00.000Z",
+        },
+      ],
+    });
+    const mockTx = await startJsonMock({
+      totalTransactions: 5,
+      totalIncomeVolume: 85000,
+      totalExpenseVolume: 12000,
+      netPlatformVolume: 73000,
+      recentTransactions: [],
+    });
+    const mockNotif = await startJsonMock({
+      totalAlerts: 1,
+      unreadAlerts: 1,
+      recentAlerts: [],
+    });
+
+    try {
+      const env = loadGatewayEnv({
+        NODE_ENV: "test",
+        AUTH_SERVICE_URL: mockAuth.url,
+        TRANSACTION_SERVICE_URL: mockTx.url,
+        NOTIFICATION_SERVICE_URL: mockNotif.url,
+      });
+      const app = createGatewayApp(env);
+
+      const adminToken = jwt.sign(
+        { sub: "admin-1", email: "admin@fintrack.in", name: "Platform Admin", role: "ADMIN", tokenType: "access" },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: "15m" }
+      );
+
+      const res = await request(app)
+        .get("/api/admin/overview")
+        .set("Authorization", `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.data.totalUsers).toBe(2);
+      expect(res.body.data.transactionStats.totalIncomeVolume).toBe(85000);
+      expect(res.body.data.notificationStats.unreadAlerts).toBe(1);
+      expect(mockAuth.captured[0]?.url).toBe("/admin/users");
+      expect(mockAuth.captured[0]?.headers["x-user-role"]).toBe("ADMIN");
+      expect(mockTx.captured[0]?.url).toBe("/transactions/admin/stats");
+      expect(mockNotif.captured[0]?.url).toBe("/notifications/admin/stats");
+    } finally {
+      await Promise.all([
+        new Promise<void>((resolve) => mockAuth.server.close(() => resolve())),
+        new Promise<void>((resolve) => mockTx.server.close(() => resolve())),
+        new Promise<void>((resolve) => mockNotif.server.close(() => resolve())),
+      ]);
+    }
+  });
 });

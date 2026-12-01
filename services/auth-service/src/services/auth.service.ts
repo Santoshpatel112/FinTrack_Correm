@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import bcrypt from "bcryptjs";
 import type {
+  AdminUsersResponse,
   AuthResponse,
   AuthTokenPair,
   LoginInput,
@@ -21,6 +22,7 @@ function toUserProfile(user: StoredUser): UserProfile {
     id: user.id,
     name: user.name,
     email: user.email,
+    role: user.role,
     createdAt: user.createdAt.toISOString(),
   };
 }
@@ -44,6 +46,7 @@ export class AuthService {
       name: input.name,
       email: input.email,
       passwordHash,
+      role: "USER",
     });
 
     const tokens = await this.issueTokenPair(createdUser);
@@ -124,6 +127,30 @@ export class AuthService {
     return toUserProfile(user);
   }
 
+  async listUsersForAdmin(): Promise<AdminUsersResponse> {
+    const storedUsers = await this.authRepository.listUsers();
+    const users = storedUsers.map((user) => toUserProfile(user));
+    return {
+      users,
+      totalUsers: users.length,
+    };
+  }
+
+  async ensureBootstrapAdmin(): Promise<void> {
+    if (!this.env.ADMIN_BOOTSTRAP_EMAIL || !this.env.ADMIN_BOOTSTRAP_PASSWORD) {
+      return;
+    }
+    const passwordHash = await bcrypt.hash(
+      this.env.ADMIN_BOOTSTRAP_PASSWORD,
+      this.env.BCRYPT_SALT_ROUNDS
+    );
+    await this.authRepository.upsertAdminUser({
+      name: this.env.ADMIN_BOOTSTRAP_NAME,
+      email: this.env.ADMIN_BOOTSTRAP_EMAIL,
+      passwordHash,
+    });
+  }
+
   private async issueTokenPair(
     user: StoredUser,
     previousTokenId?: string
@@ -133,6 +160,7 @@ export class AuthService {
         sub: user.id,
         email: user.email,
         name: user.name,
+        role: user.role,
       },
       this.env.JWT_ACCESS_SECRET,
       this.env.JWT_ACCESS_EXPIRES_IN

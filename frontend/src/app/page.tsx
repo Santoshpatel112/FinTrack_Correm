@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { useRouter } from "next/navigation";
 import type {
   CreateTransactionInput,
@@ -10,7 +11,7 @@ import type {
   TransactionRecord,
   TransactionType,
 } from "@fintrack/shared-contracts";
-import { IndianRupee, LogOut, Plus } from "lucide-react";
+import { IndianRupee, LogOut, Plus, ShieldCheck } from "lucide-react";
 import { ExpenseCategoryChart } from "@/components/dashboard/ExpenseCategoryChart";
 import { MonthlySummaryCards } from "@/components/dashboard/MonthlySummaryCards";
 import { NotificationBell } from "@/components/notifications/NotificationBell";
@@ -242,6 +243,15 @@ export default function DashboardPage() {
           </div>
 
           <div className="flex items-center gap-2">
+            {user.role === "ADMIN" && (
+              <Link
+                href="/admin"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+              >
+                <ShieldCheck className="h-4 w-4 text-teal-700" />
+                <span className="hidden sm:inline">Admin</span>
+              </Link>
+            )}
             <NotificationBell
               notifications={notifications}
               unreadCount={unreadCount}

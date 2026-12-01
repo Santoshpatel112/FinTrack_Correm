@@ -85,4 +85,20 @@ export class AuthController {
       next(error);
     }
   };
+
+  listUsers = async (
+    _req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const adminUsers = await this.authService.listUsersForAdmin();
+      res.status(200).json({
+        success: true,
+        data: adminUsers,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
 }

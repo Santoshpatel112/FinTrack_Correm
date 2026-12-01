@@ -4,6 +4,7 @@ import { createProxyMiddleware } from "http-proxy-middleware";
 import {
   AUTHENTICATED_USER_EMAIL_HEADER,
   AUTHENTICATED_USER_ID_HEADER,
+  AUTHENTICATED_USER_ROLE_HEADER,
   INTERNAL_SERVICE_TOKEN_HEADER,
   REQUEST_ID_HEADER,
   type ApiErrorResponse,
@@ -32,6 +33,7 @@ function buildServiceProxy(
         if (req.authenticatedUser) {
           proxyReq.setHeader(AUTHENTICATED_USER_ID_HEADER, req.authenticatedUser.id);
           proxyReq.setHeader(AUTHENTICATED_USER_EMAIL_HEADER, req.authenticatedUser.email);
+          proxyReq.setHeader(AUTHENTICATED_USER_ROLE_HEADER, req.authenticatedUser.role);
         }
         if (env.INTERNAL_SERVICE_TOKEN) {
           proxyReq.setHeader(INTERNAL_SERVICE_TOKEN_HEADER, env.INTERNAL_SERVICE_TOKEN);

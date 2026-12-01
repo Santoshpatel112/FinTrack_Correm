@@ -3,6 +3,7 @@ import { notificationQuerySchema, updateThresholdSchema } from "@fintrack/shared
 import type { NotificationEnv } from "../config/env";
 import type { NotificationController } from "../controllers/notification.controller";
 import { createAuthenticateMiddleware } from "../middleware/authenticate";
+import { requireAdminMiddleware } from "../middleware/require-admin";
 import { validateBody, validateQuery } from "../middleware/validate";
 
 export function createNotificationRouter(
@@ -14,6 +15,7 @@ export function createNotificationRouter(
 
   router.use(authenticate);
 
+  router.get("/notifications/admin/stats", requireAdminMiddleware, controller.adminStats);
   router.get(
     "/notifications",
     validateQuery(notificationQuerySchema),

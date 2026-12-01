@@ -19,6 +19,12 @@ services:
         sync: false
       - key: INTERNAL_SERVICE_TOKEN
         sync: false
+      - key: ADMIN_BOOTSTRAP_NAME
+        value: FinTrack Admin
+      - key: ADMIN_BOOTSTRAP_EMAIL
+        sync: false
+      - key: ADMIN_BOOTSTRAP_PASSWORD
+        sync: false
 
   - type: web
     name: fintrack-transaction-service

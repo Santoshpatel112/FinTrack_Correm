@@ -2,7 +2,9 @@ import type { NextFunction, Response } from "express";
 import {
   AUTHENTICATED_USER_EMAIL_HEADER,
   AUTHENTICATED_USER_ID_HEADER,
+  AUTHENTICATED_USER_ROLE_HEADER,
   INTERNAL_SERVICE_TOKEN_HEADER,
+  type UserRole,
 } from "@fintrack/shared-contracts";
 import type { AuthEnv } from "../config/env";
 import { AppError } from "../utils/app-error";
@@ -15,8 +17,10 @@ export function createAuthenticateMiddleware(env: AuthEnv) {
     const gatewayUserId = req.header(AUTHENTICATED_USER_ID_HEADER);
 
     if (gatewayUserId && (!env.INTERNAL_SERVICE_TOKEN || internalToken === env.INTERNAL_SERVICE_TOKEN)) {
+      const gatewayRole = req.header(AUTHENTICATED_USER_ROLE_HEADER);
       req.authenticatedUserId = gatewayUserId;
       req.authenticatedUserEmail = req.header(AUTHENTICATED_USER_EMAIL_HEADER) ?? undefined;
+      req.authenticatedUserRole = gatewayRole === "ADMIN" ? "ADMIN" : "USER";
       next();
       return;
     }
@@ -32,6 +36,7 @@ export function createAuthenticateMiddleware(env: AuthEnv) {
       const claims = verifyAccessToken(token, env.JWT_ACCESS_SECRET);
       req.authenticatedUserId = claims.sub;
       req.authenticatedUserEmail = claims.email;
+      req.authenticatedUserRole = (claims.role as UserRole | undefined) ?? "USER";
       next();
     } catch (error) {
       next(error);

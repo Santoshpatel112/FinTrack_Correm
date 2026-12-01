@@ -1,4 +1,5 @@
 import type {
+  AdminOverviewResponse,
   ApiErrorResponse,
   AuthResponse,
   CreateTransactionInput,
@@ -275,5 +276,9 @@ export const fintrackApi = {
         body: JSON.stringify(input),
       }
     );
+  },
+
+  async getAdminOverview(): Promise<AdminOverviewResponse> {
+    return requestGateway<AdminOverviewResponse>("/api/admin/overview");
   },
 };

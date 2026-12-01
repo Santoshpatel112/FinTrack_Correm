@@ -11,6 +11,8 @@ import type { GatewayEnv } from "./config/env";
 import { errorHandler, notFoundHandler } from "./middleware/error-handler";
 import { createJwtAuthMiddleware } from "./middleware/jwt-auth";
 import { requestIdMiddleware, type GatewayRequest } from "./middleware/request-id";
+import { requireAdminMiddleware } from "./middleware/require-admin";
+import { createAdminRouter } from "./routes/admin.routes";
 import { createServiceProxies } from "./routes/proxy.routes";
 
 function loadOpenApiSpec(): Record<string, unknown> {
@@ -126,6 +128,7 @@ export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
   app.use("/api/auth", requireAuth, proxies.authProxy);
 
   // Protected domain microservice routes
+  app.use("/api/admin", requireAuth, requireAdminMiddleware, createAdminRouter(env));
   app.use("/api/transactions", requireAuth, proxies.transactionProxy);
   app.use("/api/notifications", requireAuth, proxies.notificationProxy);
   app.use("/api/settings", requireAuth, proxies.settingsProxy);

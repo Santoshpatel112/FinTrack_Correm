@@ -3,8 +3,10 @@ import jwt from "jsonwebtoken";
 import {
   AUTHENTICATED_USER_EMAIL_HEADER,
   AUTHENTICATED_USER_ID_HEADER,
+  AUTHENTICATED_USER_ROLE_HEADER,
   INTERNAL_SERVICE_TOKEN_HEADER,
   type AccessTokenClaims,
+  type UserRole,
 } from "@fintrack/shared-contracts";
 import type { TransactionEnv } from "../config/env";
 import { AppError } from "../utils/app-error";
@@ -16,8 +18,10 @@ export function createAuthenticateMiddleware(env: TransactionEnv) {
     const gatewayUserId = req.header(AUTHENTICATED_USER_ID_HEADER);
 
     if (gatewayUserId && (!env.INTERNAL_SERVICE_TOKEN || internalToken === env.INTERNAL_SERVICE_TOKEN)) {
+      const gatewayRole = req.header(AUTHENTICATED_USER_ROLE_HEADER);
       req.authenticatedUserId = gatewayUserId;
       req.authenticatedUserEmail = req.header(AUTHENTICATED_USER_EMAIL_HEADER) ?? undefined;
+      req.authenticatedUserRole = gatewayRole === "ADMIN" ? "ADMIN" : "USER";
       next();
       return;
     }
@@ -36,6 +40,7 @@ export function createAuthenticateMiddleware(env: TransactionEnv) {
       }
       req.authenticatedUserId = claims.sub;
       req.authenticatedUserEmail = claims.email;
+      req.authenticatedUserRole = (claims.role as UserRole | undefined) ?? "USER";
       next();
     } catch {
       next(new AppError(401, "Invalid or expired access token"));

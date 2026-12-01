@@ -1,4 +1,5 @@
 import type {
+  AdminNotificationStats,
   ExpenseCreatedEvent,
   NotificationQuery,
   NotificationRecord,
@@ -138,5 +139,9 @@ export class NotificationService {
     }
 
     return { alerted, duplicate: false };
+  }
+
+  async getAdminStats(): Promise<AdminNotificationStats> {
+    return this.repository.getAdminStats();
   }
 }

@@ -65,6 +65,13 @@ describe("Monthly Summary Cache-Aside Strategy", () => {
       }),
       deleteById: jest.fn().mockResolvedValue(true),
       getMonthlySummary: jest.fn().mockResolvedValue(sampleSummary),
+      getAdminStats: jest.fn().mockResolvedValue({
+        totalTransactions: 0,
+        totalIncomeVolume: 0,
+        totalExpenseVolume: 0,
+        netPlatformVolume: 0,
+        recentTransactions: [],
+      }),
     };
 
     const eventPublisher: IEventPublisher = {

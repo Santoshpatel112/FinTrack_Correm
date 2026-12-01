@@ -96,4 +96,20 @@ export class NotificationController {
       next(error);
     }
   };
+
+  adminStats = async (
+    _req: AuthenticatedRequest,
+    res: Response,
+    next: NextFunction
+  ): Promise<void> => {
+    try {
+      const stats = await this.notificationService.getAdminStats();
+      res.status(200).json({
+        success: true,
+        data: stats,
+      });
+    } catch (error) {
+      next(error);
+    }
+  };
 }

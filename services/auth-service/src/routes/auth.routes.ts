@@ -3,6 +3,7 @@ import { loginSchema, refreshTokenSchema, registerSchema } from "@fintrack/share
 import type { AuthEnv } from "../config/env";
 import type { AuthController } from "../controllers/auth.controller";
 import { createAuthenticateMiddleware } from "../middleware/authenticate";
+import { requireAdminMiddleware } from "../middleware/require-admin";
 import { validateBody } from "../middleware/validate";
 
 export function createAuthRouter(controller: AuthController, env: AuthEnv): Router {
@@ -14,6 +15,7 @@ export function createAuthRouter(controller: AuthController, env: AuthEnv): Rout
   router.post("/refresh", validateBody(refreshTokenSchema), controller.refresh);
   router.post("/logout", validateBody(refreshTokenSchema), controller.logout);
   router.get("/me", authenticate, controller.me);
+  router.get("/admin/users", authenticate, requireAdminMiddleware, controller.listUsers);
 
   return router;
 }

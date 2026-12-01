@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import type {
+  AdminTransactionStats,
   CategorySummaryItem,
   CreateTransactionInput,
   ExpenseCreatedEvent,
@@ -145,6 +146,30 @@ class InMemoryTransactionRepository implements ITransactionRepository {
       categoryBreakdown: Array.from(grouped.values()).sort(
         (a, b) => b.totalAmount - a.totalAmount
       ),
+    };
+  }
+
+  async getAdminStats(): Promise<AdminTransactionStats> {
+    const all = Array.from(this.records.values());
+    let totalIncomeVolume = 0;
+    let totalExpenseVolume = 0;
+    for (const item of all) {
+      if (item.type === "income") totalIncomeVolume += item.amount;
+      else totalExpenseVolume += item.amount;
+    }
+    return {
+      totalTransactions: all.length,
+      totalIncomeVolume,
+      totalExpenseVolume,
+      netPlatformVolume: totalIncomeVolume - totalExpenseVolume,
+      recentTransactions: all.slice(0, 10).map((item) => ({
+        id: item.id,
+        userId: item.userId,
+        amount: item.amount,
+        type: item.type,
+        category: item.category,
+        date: item.date,
+      })),
     };
   }
 }
@@ -364,5 +389,34 @@ describe("Transaction Service API", () => {
       balance: 78500,
     });
     expect(res.body.data.summary.categoryBreakdown).toHaveLength(4);
+  });
+
+  it("GET /transactions/admin/stats rejects USER and allows ADMIN", async () => {
+    const { app } = buildTestApp();
+    const userToken = signUserToken("user-1");
+    const adminToken = jwt.sign(
+      { sub: "admin-1", email: "admin@fintrack.in", role: "ADMIN", tokenType: "access" },
+      env.JWT_ACCESS_SECRET,
+      { expiresIn: "15m" }
+    );
+
+    const forbiddenRes = await request(app)
+      .get("/transactions/admin/stats")
+      .set("Authorization", `Bearer ${userToken}`);
+    expect(forbiddenRes.status).toBe(403);
+
+    await request(app).post("/transactions").set("Authorization", `Bearer ${userToken}`).send({
+      amount: 50000,
+      type: "income",
+      category: "Salary",
+      date: "2026-11-01T00:00:00.000Z",
+    });
+
+    const adminRes = await request(app)
+      .get("/transactions/admin/stats")
+      .set("Authorization", `Bearer ${adminToken}`);
+    expect(adminRes.status).toBe(200);
+    expect(adminRes.body.data.totalTransactions).toBe(1);
+    expect(adminRes.body.data.totalIncomeVolume).toBe(50000);
   });
 });

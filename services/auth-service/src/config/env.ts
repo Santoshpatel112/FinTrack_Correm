@@ -11,6 +11,9 @@ const authEnvSchema = z.object({
   JWT_REFRESH_EXPIRES_IN: z.string().min(1).default("7d"),
   BCRYPT_SALT_ROUNDS: z.coerce.number().int().min(4).max(15).default(10),
   INTERNAL_SERVICE_TOKEN: z.string().optional(),
+  ADMIN_BOOTSTRAP_NAME: z.string().default("FinTrack Admin"),
+  ADMIN_BOOTSTRAP_EMAIL: z.string().email().optional().or(z.literal("")),
+  ADMIN_BOOTSTRAP_PASSWORD: z.string().min(8).optional().or(z.literal("")),
 });
 
 export type AuthEnv = z.infer<typeof authEnvSchema>;

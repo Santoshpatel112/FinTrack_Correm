@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import jwt from "jsonwebtoken";
 import request from "supertest";
 import type {
+  AdminNotificationStats,
   NotificationQuery,
   NotificationRecord,
   NotificationsListResponse,
@@ -110,6 +111,23 @@ class InMemoryNotificationRepository implements INotificationRepository {
     };
     this.thresholds.set(userId, settings);
     return settings;
+  }
+
+  async getAdminStats(): Promise<AdminNotificationStats> {
+    const all = Array.from(this.notifications.values());
+    return {
+      totalAlerts: all.length,
+      unreadAlerts: all.filter((n) => !n.isRead).length,
+      recentAlerts: all.slice(0, 10).map((n) => ({
+        id: n.id,
+        userId: n.userId,
+        amount: n.amount,
+        category: n.category,
+        title: n.title,
+        isRead: n.isRead,
+        createdAt: n.createdAt,
+      })),
+    };
   }
 }
 

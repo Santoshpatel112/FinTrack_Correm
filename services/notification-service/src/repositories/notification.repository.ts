@@ -1,5 +1,6 @@
 import mongoose, { type FilterQuery } from "mongoose";
 import type {
+  AdminNotificationStats,
   NotificationQuery,
   NotificationRecord,
   NotificationsListResponse,
@@ -31,6 +32,7 @@ export interface INotificationRepository {
   markAsRead(notificationId: string): Promise<NotificationRecord | null>;
   getThreshold(userId: string): Promise<ThresholdSettings | null>;
   upsertThreshold(userId: string, expenseAlertThreshold: number): Promise<ThresholdSettings>;
+  getAdminStats(): Promise<AdminNotificationStats>;
 }
 
 function toNotificationRecord(doc: {
@@ -168,6 +170,32 @@ export class MongooseNotificationRepository implements INotificationRepository {
       userId: doc.userId,
       expenseAlertThreshold: doc.expenseAlertThreshold,
       updatedAt: doc.updatedAt.toISOString(),
+    };
+  }
+
+  async getAdminStats(): Promise<AdminNotificationStats> {
+    const [totalAlerts, unreadAlerts, recentDocs] = await Promise.all([
+      NotificationModel.countDocuments({}),
+      NotificationModel.countDocuments({ isRead: false }),
+      NotificationModel.find({})
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .select("_id userId amount category title isRead createdAt")
+        .lean(),
+    ]);
+
+    return {
+      totalAlerts,
+      unreadAlerts,
+      recentAlerts: recentDocs.map((doc) => ({
+        id: doc._id.toString(),
+        userId: doc.userId,
+        amount: doc.amount,
+        category: doc.category,
+        title: doc.title,
+        isRead: doc.isRead,
+        createdAt: doc.createdAt.toISOString(),
+      })),
     };
   }
 }

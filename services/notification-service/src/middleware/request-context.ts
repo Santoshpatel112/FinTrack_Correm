@@ -1,12 +1,13 @@
 import { randomUUID } from "node:crypto";
 import type { NextFunction, Request, Response } from "express";
-import { REQUEST_ID_HEADER } from "@fintrack/shared-contracts";
+import { REQUEST_ID_HEADER, type UserRole } from "@fintrack/shared-contracts";
 import { logger } from "../config/logger";
 
 export interface AuthenticatedRequest extends Request {
   requestId?: string;
   authenticatedUserId?: string;
   authenticatedUserEmail?: string;
+  authenticatedUserRole?: UserRole;
   validatedQuery?: unknown;
 }
 

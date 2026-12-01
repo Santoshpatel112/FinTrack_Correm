@@ -4,6 +4,7 @@ import jwt from "jsonwebtoken";
 import { io as createClientSocket, type Socket as ClientSocket } from "socket.io-client";
 import {
   NOTIFICATION_SOCKET_EVENTS,
+  type AdminNotificationStats,
   type NotificationCreatedSocketPayload,
   type NotificationQuery,
   type NotificationRecord,
@@ -97,6 +98,10 @@ class SocketTestNotificationRepository implements INotificationRepository {
     };
     this.thresholds.set(userId, record);
     return record;
+  }
+
+  async getAdminStats(): Promise<AdminNotificationStats> {
+    return { totalAlerts: 0, unreadAlerts: 0, recentAlerts: [] };
   }
 }
 

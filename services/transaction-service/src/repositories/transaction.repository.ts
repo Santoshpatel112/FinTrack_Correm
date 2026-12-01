@@ -1,5 +1,6 @@
 import mongoose, { type FilterQuery } from "mongoose";
 import type {
+  AdminTransactionStats,
   CategorySummaryItem,
   CreateTransactionInput,
   MonthlySummaryResponse,
@@ -25,6 +26,7 @@ export interface ITransactionRepository {
   ): Promise<TransactionRecord | null>;
   deleteById(transactionId: string): Promise<boolean>;
   getMonthlySummary(userId: string, month: string): Promise<MonthlySummaryResponse>;
+  getAdminStats(): Promise<AdminTransactionStats>;
 }
 
 function toTransactionRecord(doc: {
@@ -201,6 +203,57 @@ export class MongooseTransactionRepository implements ITransactionRepository {
       totalExpense,
       balance: Number((totalIncome - totalExpense).toFixed(2)),
       categoryBreakdown,
+    };
+  }
+
+  async getAdminStats(): Promise<AdminTransactionStats> {
+    const [totalsRows, recentDocs] = await Promise.all([
+      TransactionModel.aggregate<{
+        _id: TransactionType;
+        totalAmount: number;
+        count: number;
+      }>([
+        {
+          $group: {
+            _id: "$type",
+            totalAmount: { $sum: "$amount" },
+            count: { $sum: 1 },
+          },
+        },
+      ]),
+      TransactionModel.find({})
+        .sort({ createdAt: -1 })
+        .limit(10)
+        .select("_id userId amount type category date")
+        .lean(),
+    ]);
+
+    let totalIncomeVolume = 0;
+    let totalExpenseVolume = 0;
+    let totalTransactions = 0;
+
+    for (const row of totalsRows) {
+      totalTransactions += row.count;
+      if (row._id === "income") {
+        totalIncomeVolume = Number(row.totalAmount.toFixed(2));
+      } else {
+        totalExpenseVolume = Number(row.totalAmount.toFixed(2));
+      }
+    }
+
+    return {
+      totalTransactions,
+      totalIncomeVolume,
+      totalExpenseVolume,
+      netPlatformVolume: Number((totalIncomeVolume - totalExpenseVolume).toFixed(2)),
+      recentTransactions: recentDocs.map((doc) => ({
+        id: doc._id.toString(),
+        userId: doc.userId,
+        amount: doc.amount,
+        type: doc.type,
+        category: doc.category,
+        date: doc.date.toISOString(),
+      })),
     };
   }
 }

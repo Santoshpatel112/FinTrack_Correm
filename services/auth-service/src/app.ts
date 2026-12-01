@@ -15,7 +15,12 @@ export interface AuthAppOptions {
   checkDatabase?: () => boolean;
 }
 
-export function createAuthApp(options: AuthAppOptions): Express {
+export interface AuthAppBundle {
+  app: Express;
+  authService: AuthService;
+}
+
+export function createAuthAppWithService(options: AuthAppOptions): AuthAppBundle {
   const app = express();
   const repository = options.repository ?? new MongooseAuthRepository();
   const authService = new AuthService(repository, options.env);
@@ -45,5 +50,9 @@ export function createAuthApp(options: AuthAppOptions): Express {
   app.use(notFoundHandler);
   app.use(errorHandler);
 
-  return app;
+  return { app, authService };
+}
+
+export function createAuthApp(options: AuthAppOptions): Express {
+  return createAuthAppWithService(options).app;
 }

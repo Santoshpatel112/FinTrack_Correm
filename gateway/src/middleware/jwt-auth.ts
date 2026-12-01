@@ -1,6 +1,6 @@
 import type { NextFunction, Response } from "express";
 import jwt from "jsonwebtoken";
-import type { AccessTokenClaims, ApiErrorResponse } from "@fintrack/shared-contracts";
+import type { AccessTokenClaims, ApiErrorResponse, UserRole } from "@fintrack/shared-contracts";
 import type { GatewayEnv } from "../config/env";
 import type { GatewayRequest } from "./request-id";
 
@@ -24,9 +24,11 @@ export function createJwtAuthMiddleware(env: GatewayEnv) {
       if (decoded.tokenType !== "access" || !decoded.sub) {
         throw new Error("Invalid token type");
       }
+      const role: UserRole = decoded.role === "ADMIN" ? "ADMIN" : "USER";
       req.authenticatedUser = {
         id: decoded.sub,
         email: decoded.email ?? "",
+        role,
       };
       next();
     } catch {
