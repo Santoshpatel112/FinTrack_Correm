@@ -39,11 +39,14 @@ export class TransactionController {
   list = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
       const userId = this.requireUserId(req);
-      const filter = req.validatedQuery as TransactionFilterQuery;
-      const result = await this.transactionService.listTransactions(userId, filter);
+      const ledgerFilter = req.validatedQuery as TransactionFilterQuery;
+      const paginatedTransactions = await this.transactionService.listTransactions(
+        userId,
+        ledgerFilter
+      );
       res.status(200).json({
         success: true,
-        data: result,
+        data: paginatedTransactions,
       });
     } catch (error) {
       next(error);
@@ -54,10 +57,10 @@ export class TransactionController {
     try {
       const userId = this.requireUserId(req);
       const { month } = req.validatedQuery as MonthlySummaryQuery;
-      const summary = await this.transactionService.getMonthlySummary(userId, month);
+      const monthlySummary = await this.transactionService.getMonthlySummary(userId, month);
       res.status(200).json({
         success: true,
-        data: { summary },
+        data: { summary: monthlySummary },
       });
     } catch (error) {
       next(error);

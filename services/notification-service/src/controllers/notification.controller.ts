@@ -21,11 +21,14 @@ export class NotificationController {
   ): Promise<void> => {
     try {
       const userId = this.requireUserId(req);
-      const query = req.validatedQuery as NotificationQuery;
-      const result = await this.notificationService.listNotifications(userId, query);
+      const notificationQuery = req.validatedQuery as NotificationQuery;
+      const notificationsPage = await this.notificationService.listNotifications(
+        userId,
+        notificationQuery
+      );
       res.status(200).json({
         success: true,
-        data: result,
+        data: notificationsPage,
       });
     } catch (error) {
       next(error);
@@ -43,13 +46,13 @@ export class NotificationController {
       if (typeof notificationId !== "string" || !notificationId) {
         throw new AppError(400, "Notification ID is required");
       }
-      const notification = await this.notificationService.markNotificationRead(
+      const updatedNotification = await this.notificationService.markNotificationRead(
         userId,
         notificationId
       );
       res.status(200).json({
         success: true,
-        data: { notification },
+        data: { notification: updatedNotification },
       });
     } catch (error) {
       next(error);
@@ -63,10 +66,10 @@ export class NotificationController {
   ): Promise<void> => {
     try {
       const userId = this.requireUserId(req);
-      const settings = await this.notificationService.getThreshold(userId);
+      const thresholdSettings = await this.notificationService.getThreshold(userId);
       res.status(200).json({
         success: true,
-        data: { settings },
+        data: { settings: thresholdSettings },
       });
     } catch (error) {
       next(error);
@@ -81,13 +84,13 @@ export class NotificationController {
     try {
       const userId = this.requireUserId(req);
       const { expenseAlertThreshold } = req.body as UpdateThresholdInput;
-      const settings = await this.notificationService.updateThreshold(
+      const thresholdSettings = await this.notificationService.updateThreshold(
         userId,
         expenseAlertThreshold
       );
       res.status(200).json({
         success: true,
-        data: { settings },
+        data: { settings: thresholdSettings },
       });
     } catch (error) {
       next(error);

@@ -76,12 +76,13 @@ export class NotificationService {
     }
 
     const thresholdSettings = await this.getThreshold(event.userId);
-    const threshold = thresholdSettings.expenseAlertThreshold;
+    const expenseAlertThreshold = thresholdSettings.expenseAlertThreshold;
 
     // Alert only when a single expense strictly crosses the user's configured threshold
-    if (event.amount > threshold) {
+    let alerted = false;
+    if (event.amount > expenseAlertThreshold) {
       const formattedAmount = event.amount.toLocaleString("en-IN");
-      const formattedThreshold = threshold.toLocaleString("en-IN");
+      const formattedThreshold = expenseAlertThreshold.toLocaleString("en-IN");
 
       await this.repository.createNotification({
         userId: event.userId,
@@ -90,12 +91,10 @@ export class NotificationService {
         title: `High Expense Alert: ₹${formattedAmount}`,
         message: `Your ${event.category} expense of ₹${formattedAmount} crossed your ₹${formattedThreshold} alert threshold.`,
         amount: event.amount,
-        thresholdAtTrigger: threshold,
+        thresholdAtTrigger: expenseAlertThreshold,
         category: event.category,
         occurredAt: new Date(event.occurredAt),
       });
-
-      await this.repository.markEventProcessed(event.eventId);
 
       logger.info(
         {
@@ -103,14 +102,14 @@ export class NotificationService {
           eventId: event.eventId,
           userId: event.userId,
           amount: event.amount,
-          threshold,
+          threshold: expenseAlertThreshold,
         },
         "Created expense threshold alert notification"
       );
-      return { alerted: true, duplicate: false };
+      alerted = true;
     }
 
     await this.repository.markEventProcessed(event.eventId);
-    return { alerted: false, duplicate: false };
+    return { alerted, duplicate: false };
   }
 }

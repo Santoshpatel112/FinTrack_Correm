@@ -13,10 +13,12 @@ export class AuthController {
     next: NextFunction
   ): Promise<void> => {
     try {
-      const result = await this.authService.registerUser(req.body as RegisterInput);
+      const registrationSession = await this.authService.registerUser(
+        req.body as RegisterInput
+      );
       res.status(201).json({
         success: true,
-        data: result,
+        data: registrationSession,
       });
     } catch (error) {
       next(error);
@@ -25,10 +27,10 @@ export class AuthController {
 
   login = async (req: AuthenticatedRequest, res: Response, next: NextFunction): Promise<void> => {
     try {
-      const result = await this.authService.loginUser(req.body as LoginInput);
+      const loginSession = await this.authService.loginUser(req.body as LoginInput);
       res.status(200).json({
         success: true,
-        data: result,
+        data: loginSession,
       });
     } catch (error) {
       next(error);
@@ -42,10 +44,10 @@ export class AuthController {
   ): Promise<void> => {
     try {
       const { refreshToken } = req.body as RefreshTokenInput;
-      const result = await this.authService.rotateRefreshToken(refreshToken);
+      const rotatedSession = await this.authService.rotateRefreshToken(refreshToken);
       res.status(200).json({
         success: true,
-        data: result,
+        data: rotatedSession,
       });
     } catch (error) {
       next(error);

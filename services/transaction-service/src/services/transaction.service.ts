@@ -60,35 +60,37 @@ export class TransactionService {
     return this.transactionRepository.findPaginated(userId, filter);
   }
 
+  private async loadOwnedTransaction(
+    userId: string,
+    transactionId: string,
+    actionVerb: "modify" | "delete"
+  ): Promise<TransactionRecord> {
+    const existingTransaction = await this.transactionRepository.findById(transactionId);
+    if (!existingTransaction) {
+      throw new AppError(404, "Transaction not found");
+    }
+    if (existingTransaction.userId !== userId) {
+      throw new AppError(403, `You do not have permission to ${actionVerb} this transaction`);
+    }
+    return existingTransaction;
+  }
+
   async updateTransaction(
     userId: string,
     transactionId: string,
     input: UpdateTransactionInput
   ): Promise<TransactionRecord> {
-    const existing = await this.transactionRepository.findById(transactionId);
-    if (!existing) {
-      throw new AppError(404, "Transaction not found");
-    }
-    if (existing.userId !== userId) {
-      throw new AppError(403, "You do not have permission to modify this transaction");
-    }
+    await this.loadOwnedTransaction(userId, transactionId, "modify");
 
-    const updated = await this.transactionRepository.updateById(transactionId, input);
-    if (!updated) {
+    const updatedTransaction = await this.transactionRepository.updateById(transactionId, input);
+    if (!updatedTransaction) {
       throw new AppError(404, "Transaction not found");
     }
-    return updated;
+    return updatedTransaction;
   }
 
   async deleteTransaction(userId: string, transactionId: string): Promise<void> {
-    const existing = await this.transactionRepository.findById(transactionId);
-    if (!existing) {
-      throw new AppError(404, "Transaction not found");
-    }
-    if (existing.userId !== userId) {
-      throw new AppError(403, "You do not have permission to delete this transaction");
-    }
-
+    await this.loadOwnedTransaction(userId, transactionId, "delete");
     await this.transactionRepository.deleteById(transactionId);
   }
 
