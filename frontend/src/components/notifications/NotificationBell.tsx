@@ -147,26 +147,26 @@ export function NotificationBell({
                 No threshold alerts yet. Expenses above {formatInr(threshold)} trigger an alert.
               </div>
             ) : (
-              notifications.map((item) => (
+              notifications.map((alertItem) => (
                 <div
-                  key={item.id}
+                  key={alertItem.id}
                   className={`p-3.5 transition-colors ${
-                    item.isRead ? "bg-white" : "bg-amber-50/50"
+                    alertItem.isRead ? "bg-white" : "bg-amber-50/50"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">
                     <div className="space-y-1">
-                      <p className="text-xs font-semibold text-slate-900">{item.title}</p>
-                      <p className="text-xs text-slate-600">{item.message}</p>
+                      <p className="text-xs font-semibold text-slate-900">{alertItem.title}</p>
+                      <p className="text-xs text-slate-600">{alertItem.message}</p>
                       <p className="text-[11px] text-slate-400">
-                        {item.category} · {formatDisplayDate(item.occurredAt)}
+                        {alertItem.category} · {formatDisplayDate(alertItem.occurredAt)}
                       </p>
                     </div>
-                    {!item.isRead && (
+                    {!alertItem.isRead && (
                       <button
                         type="button"
-                        onClick={() => void onMarkRead(item.id)}
-                        aria-label={`Mark notification ${item.title} as read`}
+                        onClick={() => void onMarkRead(alertItem.id)}
+                        aria-label={`Mark notification ${alertItem.title} as read`}
                         className="inline-flex shrink-0 items-center gap-1 rounded-md border border-slate-200 bg-white px-2 py-1 text-[11px] font-medium text-slate-700 hover:bg-slate-50"
                       >
                         <CheckCheck className="h-3.5 w-3.5 text-teal-700" />

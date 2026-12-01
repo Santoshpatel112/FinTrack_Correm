@@ -111,9 +111,9 @@ export function TransactionTable({
                 className="min-h-10 py-1.5 text-sm"
               >
                 <option value="">All categories</option>
-                {TRANSACTION_CATEGORIES.map((category) => (
-                  <option key={category} value={category}>
-                    {category}
+                {TRANSACTION_CATEGORIES.map((categoryName) => (
+                  <option key={categoryName} value={categoryName}>
+                    {categoryName}
                   </option>
                 ))}
               </Select>
@@ -154,45 +154,45 @@ export function TransactionTable({
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-100">
-                  {transactions.map((tx) => (
-                    <tr key={tx.id} className="hover:bg-slate-50/70">
+                  {transactions.map((transaction) => (
+                    <tr key={transaction.id} className="hover:bg-slate-50/70">
                       <td data-label="Date" className="whitespace-nowrap px-3 py-3 text-slate-700">
-                        {formatDisplayDate(tx.date)}
+                        {formatDisplayDate(transaction.date)}
                       </td>
                       <td data-label="Category" className="px-3 py-3 font-medium text-slate-900">
-                        {tx.category}
+                        {transaction.category}
                       </td>
                       <td data-label="Type" className="px-3 py-3">
-                        <Badge variant={tx.type === "income" ? "income" : "expense"}>
-                          {tx.type}
+                        <Badge variant={transaction.type === "income" ? "income" : "expense"}>
+                          {transaction.type}
                         </Badge>
                       </td>
                       <td data-label="Note" className="max-w-xs truncate px-3 py-3 text-slate-600">
-                        {tx.note || "—"}
+                        {transaction.note || "—"}
                       </td>
                       <td
                         data-label="Amount"
                         className={`whitespace-nowrap px-3 py-3 text-right font-semibold ${
-                          tx.type === "income" ? "text-emerald-700" : "text-slate-900"
+                          transaction.type === "income" ? "text-emerald-700" : "text-slate-900"
                         }`}
                       >
-                        {tx.type === "income" ? "+" : "-"}
-                        {formatInr(tx.amount)}
+                        {transaction.type === "income" ? "+" : "-"}
+                        {formatInr(transaction.amount)}
                       </td>
                       <td data-label="Actions" className="whitespace-nowrap px-3 py-3 text-right">
                         <div className="inline-flex items-center gap-1">
                           <button
                             type="button"
-                            onClick={() => onEdit(tx)}
-                            aria-label={`Edit ${tx.category} transaction`}
+                            onClick={() => onEdit(transaction)}
+                            aria-label={`Edit ${transaction.category} transaction`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-slate-100 hover:text-slate-900"
                           >
                             <Pencil className="h-4 w-4" />
                           </button>
                           <button
                             type="button"
-                            onClick={() => onDelete(tx)}
-                            aria-label={`Delete ${tx.category} transaction`}
+                            onClick={() => onDelete(transaction)}
+                            aria-label={`Delete ${transaction.category} transaction`}
                             className="inline-flex h-8 w-8 items-center justify-center rounded-lg text-slate-600 hover:bg-red-50 hover:text-red-700"
                           >
                             <Trash2 className="h-4 w-4" />

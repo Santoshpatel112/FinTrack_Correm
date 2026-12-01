@@ -14,12 +14,12 @@ export function useAuthSession() {
   const [isCheckingSession, setIsCheckingSession] = useState(true);
 
   useEffect(() => {
-    let active = true;
+    let isMounted = true;
 
     async function hydrateSession() {
-      const token = getStoredAccessToken();
-      if (!token) {
-        if (active) {
+      const accessToken = getStoredAccessToken();
+      if (!accessToken) {
+        if (isMounted) {
           setUser(null);
           setIsCheckingSession(false);
         }
@@ -27,22 +27,22 @@ export function useAuthSession() {
       }
 
       const cachedUser = getStoredUser();
-      if (cachedUser && active) {
+      if (cachedUser && isMounted) {
         setUser(cachedUser);
       }
 
       try {
-        const { user: freshUser } = await fintrackApi.getMe();
-        if (active) {
-          setUser(freshUser);
+        const { user: verifiedUser } = await fintrackApi.getMe();
+        if (isMounted) {
+          setUser(verifiedUser);
         }
       } catch {
         clearAuthSession();
-        if (active) {
+        if (isMounted) {
           setUser(null);
         }
       } finally {
-        if (active) {
+        if (isMounted) {
           setIsCheckingSession(false);
         }
       }
@@ -50,20 +50,20 @@ export function useAuthSession() {
 
     void hydrateSession();
     return () => {
-      active = false;
+      isMounted = false;
     };
   }, []);
 
-  const login = useCallback(async (input: LoginInput) => {
-    const auth = await fintrackApi.login(input);
-    setUser(auth.user);
-    return auth.user;
+  const login = useCallback(async (credentials: LoginInput) => {
+    const authSession = await fintrackApi.login(credentials);
+    setUser(authSession.user);
+    return authSession.user;
   }, []);
 
-  const register = useCallback(async (input: RegisterInput) => {
-    const auth = await fintrackApi.register(input);
-    setUser(auth.user);
-    return auth.user;
+  const register = useCallback(async (registrationInput: RegisterInput) => {
+    const authSession = await fintrackApi.register(registrationInput);
+    setUser(authSession.user);
+    return authSession.user;
   }, []);
 
   const logout = useCallback(async () => {
