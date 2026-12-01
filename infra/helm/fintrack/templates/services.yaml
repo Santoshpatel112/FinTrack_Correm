@@ -1,0 +1,68 @@
+{{- $services := dict
+  "gateway" .Values.services.gateway
+  "auth-service" .Values.services.authService
+  "transaction-service" .Values.services.transactionService
+  "notification-service" .Values.services.notificationService
+  "frontend" .Values.services.frontend
+-}}
+{{- range $name, $svc := $services }}
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+spec:
+  replicas: {{ $svc.replicas }}
+  selector:
+    matchLabels:
+      app: {{ $.Release.Name }}-{{ $name }}
+  template:
+    metadata:
+      labels:
+        app: {{ $.Release.Name }}-{{ $name }}
+    spec:
+      containers:
+        - name: {{ $name }}
+          image: "{{ $svc.image }}:{{ $.Values.global.imageTag }}"
+          imagePullPolicy: {{ $.Values.global.imagePullPolicy }}
+          ports:
+            - containerPort: {{ $svc.port }}
+          envFrom:
+            - configMapRef:
+                name: {{ $.Release.Name }}-config
+            {{- if ne $name "frontend" }}
+            - secretRef:
+                name: {{ $.Release.Name }}-secrets
+            {{- end }}
+          readinessProbe:
+            httpGet:
+              path: {{ if eq $name "frontend" }}/login{{ else }}/health{{ end }}
+              port: {{ $svc.port }}
+            initialDelaySeconds: 10
+            periodSeconds: 10
+          livenessProbe:
+            httpGet:
+              path: {{ if eq $name "frontend" }}/login{{ else }}/health{{ end }}
+              port: {{ $svc.port }}
+            initialDelaySeconds: 20
+            periodSeconds: 20
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 350m
+              memory: 320Mi
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}
+spec:
+  type: ClusterIP
+  selector:
+    app: {{ $.Release.Name }}-{{ $name }}
+  ports:
+    - port: {{ $svc.port }}
+      targetPort: {{ $svc.port }}
+---
+{{- end }}

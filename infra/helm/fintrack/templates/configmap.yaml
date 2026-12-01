@@ -1,0 +1,19 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: {{ .Release.Name }}-config
+data:
+  NODE_ENV: {{ .Values.config.nodeEnv | quote }}
+  LOG_LEVEL: {{ .Values.config.logLevel | quote }}
+  GATEWAY_PORT: {{ .Values.services.gateway.port | quote }}
+  AUTH_SERVICE_PORT: {{ .Values.services.authService.port | quote }}
+  TRANSACTION_SERVICE_PORT: {{ .Values.services.transactionService.port | quote }}
+  NOTIFICATION_SERVICE_PORT: {{ .Values.services.notificationService.port | quote }}
+  AUTH_SERVICE_URL: "http://{{ .Release.Name }}-auth-service:{{ .Values.services.authService.port }}"
+  TRANSACTION_SERVICE_URL: "http://{{ .Release.Name }}-transaction-service:{{ .Values.services.transactionService.port }}"
+  NOTIFICATION_SERVICE_URL: "http://{{ .Release.Name }}-notification-service:{{ .Values.services.notificationService.port }}"
+  REDIS_URL: "redis://{{ .Release.Name }}-redis:{{ .Values.redis.port }}"
+  SUMMARY_CACHE_TTL_SECONDS: {{ .Values.config.summaryCacheTtlSeconds | quote }}
+  DEFAULT_EXPENSE_THRESHOLD: {{ .Values.config.defaultExpenseThreshold | quote }}
+  CORS_ORIGIN: {{ .Values.config.corsOrigin | quote }}
+  NEXT_PUBLIC_API_GATEWAY_URL: {{ .Values.config.nextPublicGatewayUrl | quote }}

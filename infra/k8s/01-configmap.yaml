@@ -1,0 +1,25 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: fintrack-config
+  namespace: fintrack
+data:
+  NODE_ENV: "production"
+  LOG_LEVEL: "info"
+  GATEWAY_PORT: "4000"
+  AUTH_SERVICE_PORT: "4001"
+  TRANSACTION_SERVICE_PORT: "4002"
+  NOTIFICATION_SERVICE_PORT: "4003"
+  AUTH_SERVICE_URL: "http://auth-service:4001"
+  TRANSACTION_SERVICE_URL: "http://transaction-service:4002"
+  NOTIFICATION_SERVICE_URL: "http://notification-service:4003"
+  REDIS_URL: "redis://redis:6379"
+  SUMMARY_CACHE_TTL_SECONDS: "300"
+  JWT_ACCESS_EXPIRES_IN: "15m"
+  JWT_REFRESH_EXPIRES_IN: "7d"
+  BCRYPT_SALT_ROUNDS: "10"
+  DEFAULT_EXPENSE_THRESHOLD: "10000"
+  CORS_ORIGIN: "https://fintrack.local"
+  NEXT_PUBLIC_API_GATEWAY_URL: "https://fintrack.local"
+  RATE_LIMIT_WINDOW_MS: "900000"
+  RATE_LIMIT_MAX_REQUESTS: "300"

@@ -1,0 +1,21 @@
+{{- range $name, $svc := dict "gateway" .Values.services.gateway "transaction-service" .Values.services.transactionService "frontend" .Values.services.frontend }}
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: {{ $.Release.Name }}-{{ $name }}-hpa
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: {{ $.Release.Name }}-{{ $name }}
+  minReplicas: {{ $svc.minReplicas }}
+  maxReplicas: {{ $svc.maxReplicas }}
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: {{ $svc.targetCpuUtilization }}
+---
+{{- end }}

@@ -1,0 +1,63 @@
+global:
+  imagePullPolicy: IfNotPresent
+  imageTag: latest
+
+ingress:
+  enabled: true
+  className: nginx
+  host: fintrack.local
+
+config:
+  nodeEnv: production
+  logLevel: info
+  corsOrigin: https://fintrack.local
+  nextPublicGatewayUrl: https://fintrack.local
+  summaryCacheTtlSeconds: "300"
+  defaultExpenseThreshold: "10000"
+
+secrets:
+  jwtAccessSecret: "replace-with-32-char-access-secret"
+  jwtRefreshSecret: "replace-with-32-char-refresh-secret"
+  internalServiceToken: "replace-with-internal-gateway-token"
+  authMongoUri: "mongodb://mongodb:27017/fintrack_users"
+  transactionMongoUri: "mongodb://mongodb:27017/fintrack_transactions"
+  notificationMongoUri: "mongodb://mongodb:27017/fintrack_notifications"
+  rabbitmqUrl: "amqp://fintrack:fintrack_k8s_pass@rabbitmq:5672"
+  rabbitmqUser: "fintrack"
+  rabbitmqPassword: "fintrack_k8s_pass"
+
+services:
+  gateway:
+    image: ghcr.io/santoshpatel/fintrack-gateway
+    port: 4000
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    targetCpuUtilization: 70
+  authService:
+    image: ghcr.io/santoshpatel/fintrack-auth-service
+    port: 4001
+    replicas: 2
+  transactionService:
+    image: ghcr.io/santoshpatel/fintrack-transaction-service
+    port: 4002
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 6
+    targetCpuUtilization: 70
+  notificationService:
+    image: ghcr.io/santoshpatel/fintrack-notification-service
+    port: 4003
+    replicas: 1
+  frontend:
+    image: ghcr.io/santoshpatel/fintrack-frontend
+    port: 3000
+    replicas: 2
+    minReplicas: 2
+    maxReplicas: 5
+    targetCpuUtilization: 75
+
+redis:
+  enabled: true
+  image: redis:7-alpine
+  port: 6379
