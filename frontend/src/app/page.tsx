@@ -27,10 +27,10 @@ export default function DashboardPage() {
   const { user, isCheckingSession, logout } = useAuthSession();
 
   const [dashboardMonth, setDashboardMonth] = useState<string>(() => getCurrentMonthKey());
-  const [summary, setSummary] = useState<MonthlySummaryResponse | null>(null);
+  const [monthlySummary, setMonthlySummary] = useState<MonthlySummaryResponse | null>(null);
   const [isSummaryLoading, setIsSummaryLoading] = useState(true);
 
-  const [filters, setFilters] = useState<{
+  const [ledgerFilters, setLedgerFilters] = useState<{
     month: string;
     type: "" | TransactionType;
     category: string;
@@ -48,7 +48,7 @@ export default function DashboardPage() {
 
   const [notifications, setNotifications] = useState<NotificationRecord[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
-  const [threshold, setThreshold] = useState(10000);
+  const [expenseAlertThreshold, setExpenseAlertThreshold] = useState(10000);
 
   const [dashboardError, setDashboardError] = useState<string | null>(null);
   const [isModalOpen, setIsModalOpen] = useState(false);
@@ -69,8 +69,8 @@ export default function DashboardPage() {
   const loadSummary = useCallback(async (monthKey: string) => {
     setIsSummaryLoading(true);
     try {
-      const data = await fintrackApi.getMonthlySummary(monthKey);
-      setSummary(data.summary);
+      const summaryResponse = await fintrackApi.getMonthlySummary(monthKey);
+      setMonthlySummary(summaryResponse.summary);
     } catch (error) {
       setDashboardError(
         error instanceof ApiClientError ? error.message : "Failed to load monthly summary"
@@ -80,18 +80,18 @@ export default function DashboardPage() {
     }
   }, []);
 
-  const loadTransactions = useCallback(async (currentFilters: typeof filters) => {
+  const loadTransactions = useCallback(async (activeFilters: typeof ledgerFilters) => {
     setIsTransactionsLoading(true);
     try {
-      const data = await fintrackApi.listTransactions({
-        month: currentFilters.month || undefined,
-        type: currentFilters.type || undefined,
-        category: currentFilters.category || undefined,
-        page: currentFilters.page,
+      const ledgerPage = await fintrackApi.listTransactions({
+        month: activeFilters.month || undefined,
+        type: activeFilters.type || undefined,
+        category: activeFilters.category || undefined,
+        page: activeFilters.page,
         limit: 8,
       });
-      setTransactions(data.items);
-      setPagination(data.pagination);
+      setTransactions(ledgerPage.items);
+      setPagination(ledgerPage.pagination);
     } catch (error) {
       setDashboardError(
         error instanceof ApiClientError ? error.message : "Failed to load transactions"
@@ -103,13 +103,13 @@ export default function DashboardPage() {
 
   const loadNotificationsAndThreshold = useCallback(async () => {
     try {
-      const [notifData, thresholdData] = await Promise.all([
+      const [alertsPage, thresholdConfig] = await Promise.all([
         fintrackApi.listNotifications(false),
         fintrackApi.getThreshold(),
       ]);
-      setNotifications(notifData.items);
-      setUnreadCount(notifData.unreadCount);
-      setThreshold(thresholdData.settings.expenseAlertThreshold);
+      setNotifications(alertsPage.items);
+      setUnreadCount(alertsPage.unreadCount);
+      setExpenseAlertThreshold(thresholdConfig.settings.expenseAlertThreshold);
     } catch {
       // Notification errors shouldn't block main ledger rendering
     }
@@ -128,8 +128,8 @@ export default function DashboardPage() {
 
   useEffect(() => {
     if (!user) return;
-    void loadTransactions(filters);
-  }, [user, filters, loadTransactions]);
+    void loadTransactions(ledgerFilters);
+  }, [user, ledgerFilters, loadTransactions]);
 
   useEffect(() => {
     if (!user) return;
@@ -143,10 +143,10 @@ export default function DashboardPage() {
       await fintrackApi.createTransaction(values);
     }
 
-    await Promise.all([loadSummary(dashboardMonth), loadTransactions(filters)]);
+    await Promise.all([loadSummary(dashboardMonth), loadTransactions(ledgerFilters)]);
 
     // Poll briefly when a new high-value expense is created so the async RabbitMQ alert appears
-    if (!transactionId && values.type === "expense" && values.amount > threshold) {
+    if (!transactionId && values.type === "expense" && values.amount > expenseAlertThreshold) {
       for (const delayMs of [1000, 3000]) {
         const timerId = window.setTimeout(() => {
           void loadNotificationsAndThreshold();
@@ -162,12 +162,12 @@ export default function DashboardPage() {
     try {
       await fintrackApi.deleteTransaction(deletingTransaction.id);
       setDeletingTransaction(null);
-      const isLastItemOnPage = transactions.length === 1 && filters.page > 1;
+      const isLastItemOnPage = transactions.length === 1 && ledgerFilters.page > 1;
       if (isLastItemOnPage) {
         await loadSummary(dashboardMonth);
-        setFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }));
+        setLedgerFilters((prev) => ({ ...prev, page: Math.max(1, prev.page - 1) }));
       } else {
-        await Promise.all([loadSummary(dashboardMonth), loadTransactions(filters)]);
+        await Promise.all([loadSummary(dashboardMonth), loadTransactions(ledgerFilters)]);
       }
     } catch (error) {
       setDashboardError(
@@ -184,8 +184,10 @@ export default function DashboardPage() {
   }
 
   async function handleUpdateThreshold(nextThreshold: number) {
-    const res = await fintrackApi.updateThreshold({ expenseAlertThreshold: nextThreshold });
-    setThreshold(res.settings.expenseAlertThreshold);
+    const thresholdResponse = await fintrackApi.updateThreshold({
+      expenseAlertThreshold: nextThreshold,
+    });
+    setExpenseAlertThreshold(thresholdResponse.settings.expenseAlertThreshold);
   }
 
   async function handleLogout() {
@@ -219,7 +221,7 @@ export default function DashboardPage() {
             <NotificationBell
               notifications={notifications}
               unreadCount={unreadCount}
-              threshold={threshold}
+              threshold={expenseAlertThreshold}
               onRefresh={loadNotificationsAndThreshold}
               onMarkRead={handleMarkRead}
               onUpdateThreshold={handleUpdateThreshold}
@@ -270,7 +272,7 @@ export default function DashboardPage() {
               Monthly Overview
             </h1>
             <p className="text-sm text-slate-600">
-              Expense alerts trigger for single transactions above {formatInr(threshold)}
+              Expense alerts trigger for single transactions above {formatInr(expenseAlertThreshold)}
             </p>
           </div>
           <div className="flex items-center gap-2">
@@ -291,22 +293,22 @@ export default function DashboardPage() {
 
         <MonthlySummaryCards
           month={dashboardMonth}
-          summary={summary}
+          summary={monthlySummary}
           isLoading={isSummaryLoading}
         />
 
         <ExpenseCategoryChart
           month={dashboardMonth}
-          summary={summary}
+          summary={monthlySummary}
           isLoading={isSummaryLoading}
         />
 
         <TransactionTable
           transactions={transactions}
           pagination={pagination}
-          filters={filters}
+          filters={ledgerFilters}
           isLoading={isTransactionsLoading}
-          onFilterChange={(patch) => setFilters((prev) => ({ ...prev, ...patch }))}
+          onFilterChange={(patch) => setLedgerFilters((prev) => ({ ...prev, ...patch }))}
           onEdit={(tx) => {
             setEditingTransaction(tx);
             setIsModalOpen(true);

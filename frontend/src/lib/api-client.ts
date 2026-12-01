@@ -100,9 +100,9 @@ async function refreshAccessToken(): Promise<string | null> {
         return null;
       }
 
-      const payload = (await response.json()) as { success: true; data: AuthResponse };
-      persistAuthSession(payload.data);
-      return payload.data.tokens.accessToken;
+      const refreshedAuth = (await response.json()) as { success: true; data: AuthResponse };
+      persistAuthSession(refreshedAuth.data);
+      return refreshedAuth.data.tokens.accessToken;
     } catch {
       return null;
     } finally {
@@ -143,13 +143,13 @@ async function requestGateway<T>(
     }
   }
 
-  const body = (await response.json().catch(() => null)) as
+  const responseJson = (await response.json().catch(() => null)) as
     | ({ success: true; data: T } & { message?: string })
     | ApiErrorResponse
     | null;
 
-  if (!response.ok || !body || !body.success) {
-    const errorPayload = body as ApiErrorResponse | null;
+  if (!response.ok || !responseJson || !responseJson.success) {
+    const errorPayload = responseJson as ApiErrorResponse | null;
     throw new ApiClientError(
       response.status,
       errorPayload?.message ?? "Request failed",
@@ -157,28 +157,28 @@ async function requestGateway<T>(
     );
   }
 
-  return body.data;
+  return responseJson.data;
 }
 
 export const fintrackApi = {
   async register(input: RegisterInput): Promise<AuthResponse> {
-    const data = await requestGateway<AuthResponse>(
+    const authSession = await requestGateway<AuthResponse>(
       "/api/auth/register",
       { method: "POST", body: JSON.stringify(input) },
       false
     );
-    persistAuthSession(data);
-    return data;
+    persistAuthSession(authSession);
+    return authSession;
   },
 
   async login(input: LoginInput): Promise<AuthResponse> {
-    const data = await requestGateway<AuthResponse>(
+    const authSession = await requestGateway<AuthResponse>(
       "/api/auth/login",
       { method: "POST", body: JSON.stringify(input) },
       false
     );
-    persistAuthSession(data);
-    return data;
+    persistAuthSession(authSession);
+    return authSession;
   },
 
   async logout(): Promise<void> {
