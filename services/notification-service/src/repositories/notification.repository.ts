@@ -26,6 +26,7 @@ export interface INotificationRepository {
   markEventProcessed(eventId: string): Promise<void>;
   createNotification(input: CreateNotificationInput): Promise<NotificationRecord>;
   listNotifications(userId: string, query: NotificationQuery): Promise<NotificationsListResponse>;
+  countUnread(userId: string): Promise<number>;
   findNotificationById(notificationId: string): Promise<NotificationRecord | null>;
   markAsRead(notificationId: string): Promise<NotificationRecord | null>;
   getThreshold(userId: string): Promise<ThresholdSettings | null>;
@@ -117,6 +118,10 @@ export class MongooseNotificationRepository implements INotificationRepository {
         totalPages,
       },
     };
+  }
+
+  async countUnread(userId: string): Promise<number> {
+    return NotificationModel.countDocuments({ userId, isRead: false });
   }
 
   async findNotificationById(notificationId: string): Promise<NotificationRecord | null> {

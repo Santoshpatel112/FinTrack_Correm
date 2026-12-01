@@ -7,14 +7,27 @@ import type {
 } from "@fintrack/shared-contracts";
 import type { NotificationEnv } from "../config/env";
 import { logger } from "../config/logger";
+import {
+  type INotificationRealtimeEmitter,
+  NoopNotificationRealtimeEmitter,
+} from "../realtime/notification.socket";
 import type { INotificationRepository } from "../repositories/notification.repository";
 import { AppError } from "../utils/app-error";
 
 export class NotificationService {
+  private realtimeEmitter: INotificationRealtimeEmitter;
+
   constructor(
     private readonly repository: INotificationRepository,
-    private readonly env: NotificationEnv
-  ) {}
+    private readonly env: NotificationEnv,
+    realtimeEmitter: INotificationRealtimeEmitter = new NoopNotificationRealtimeEmitter()
+  ) {
+    this.realtimeEmitter = realtimeEmitter;
+  }
+
+  setRealtimeEmitter(emitter: INotificationRealtimeEmitter): void {
+    this.realtimeEmitter = emitter;
+  }
 
   async getThreshold(userId: string): Promise<ThresholdSettings> {
     const existing = await this.repository.getThreshold(userId);
@@ -59,6 +72,10 @@ export class NotificationService {
     if (!updated) {
       throw new AppError(404, "Notification not found");
     }
+
+    const unreadCount = await this.repository.countUnread(userId);
+    this.realtimeEmitter.emitUnreadCount(userId, { unreadCount });
+
     return updated;
   }
 
@@ -80,11 +97,12 @@ export class NotificationService {
 
     // Alert only when a single expense strictly crosses the user's configured threshold
     let alerted = false;
+    let persistedNotification: NotificationRecord | null = null;
     if (event.amount > expenseAlertThreshold) {
       const formattedAmount = event.amount.toLocaleString("en-IN");
       const formattedThreshold = expenseAlertThreshold.toLocaleString("en-IN");
 
-      await this.repository.createNotification({
+      persistedNotification = await this.repository.createNotification({
         userId: event.userId,
         transactionId: event.transactionId,
         eventId: event.eventId,
@@ -110,6 +128,15 @@ export class NotificationService {
     }
 
     await this.repository.markEventProcessed(event.eventId);
+
+    if (persistedNotification) {
+      const unreadCount = await this.repository.countUnread(event.userId);
+      this.realtimeEmitter.emitNotificationCreated(event.userId, {
+        notification: persistedNotification,
+        unreadCount,
+      });
+    }
+
     return { alerted, duplicate: false };
   }
 }

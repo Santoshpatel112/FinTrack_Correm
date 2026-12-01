@@ -69,6 +69,8 @@ services:
         sync: false
       - key: DEFAULT_EXPENSE_THRESHOLD
         value: "10000"
+      - key: CORS_ORIGIN
+        sync: false
       - key: INTERNAL_SERVICE_TOKEN
         sync: false
 

@@ -114,6 +114,7 @@ services:
       RABBITMQ_URL: amqp://${RABBITMQ_USER:-fintrack}:${RABBITMQ_PASSWORD:-fintrack_local_pass}@rabbitmq:5672
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:-local-dev-access-secret-change-in-prod-32}
       DEFAULT_EXPENSE_THRESHOLD: ${DEFAULT_EXPENSE_THRESHOLD:-10000}
+      CORS_ORIGIN: ${CORS_ORIGIN:-http://localhost:3000}
       INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-local-internal-gateway-token}
     depends_on:
       mongodb:

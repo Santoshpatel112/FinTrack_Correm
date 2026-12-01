@@ -11,6 +11,7 @@ const notificationEnvSchema = z.object({
   RABBITMQ_URL: z.string().min(1).default("amqp://guest:guest@localhost:5672"),
   JWT_ACCESS_SECRET: z.string().min(16, "JWT_ACCESS_SECRET must be at least 16 characters"),
   DEFAULT_EXPENSE_THRESHOLD: z.coerce.number().positive().default(10000),
+  CORS_ORIGIN: z.string().default("http://localhost:3000"),
   INTERNAL_SERVICE_TOKEN: z.string().optional(),
 });
 

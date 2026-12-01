@@ -38,7 +38,12 @@ function loadOpenApiSpec(): Record<string, unknown> {
   };
 }
 
-export function createGatewayApp(env: GatewayEnv): Express {
+export interface GatewayAppBundle {
+  app: Express;
+  proxies: ReturnType<typeof createServiceProxies>;
+}
+
+export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
   const app = express();
   const requireAuth = createJwtAuthMiddleware(env);
   const proxies = createServiceProxies(env);
@@ -125,8 +130,15 @@ export function createGatewayApp(env: GatewayEnv): Express {
   app.use("/api/notifications", requireAuth, proxies.notificationProxy);
   app.use("/api/settings", requireAuth, proxies.settingsProxy);
 
+  // Socket.IO endpoint (JWT verified by notification-service during socket handshake)
+  app.use("/socket.io", proxies.socketIoProxy);
+
   app.use(notFoundHandler);
   app.use(errorHandler);
 
-  return app;
+  return { app, proxies };
+}
+
+export function createGatewayApp(env: GatewayEnv): Express {
+  return createGatewayAppWithProxies(env).app;
 }

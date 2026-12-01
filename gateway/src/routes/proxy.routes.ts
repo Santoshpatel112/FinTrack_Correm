@@ -95,10 +95,35 @@ export function createServiceProxies(env: GatewayEnv) {
     env
   );
 
+  const socketIoProxy = createProxyMiddleware<GatewayRequest, Response>({
+    target: env.NOTIFICATION_SERVICE_URL,
+    changeOrigin: true,
+    ws: true,
+    on: {
+      proxyReq: (proxyReq: ClientRequest, req: GatewayRequest) => {
+        if (req.requestId) {
+          proxyReq.setHeader(REQUEST_ID_HEADER, req.requestId);
+        }
+      },
+      error: (err: Error, req: Request) => {
+        const gatewayReq = req as GatewayRequest;
+        logger.error(
+          {
+            requestId: gatewayReq.requestId,
+            targetService: "notification-service-ws",
+            err: { name: err.name, message: err.message },
+          },
+          "Socket.IO proxy error"
+        );
+      },
+    },
+  });
+
   return {
     authProxy,
     transactionProxy,
     notificationProxy,
     settingsProxy,
+    socketIoProxy,
   };
 }

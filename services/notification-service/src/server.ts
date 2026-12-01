@@ -1,3 +1,4 @@
+import http from "node:http";
 import { createNotificationApp } from "./app";
 import {
   connectNotificationDatabase,
@@ -6,22 +7,28 @@ import {
 import { loadNotificationEnv } from "./config/env";
 import { logger } from "./config/logger";
 import { RabbitMqExpenseConsumer } from "./messaging/rabbitmq.consumer";
+import { SocketIoNotificationServer } from "./realtime/notification.socket";
 
 async function startServer(): Promise<void> {
   const env = loadNotificationEnv();
   await connectNotificationDatabase(env.NOTIFICATION_MONGO_URI);
 
   const { app, notificationService } = createNotificationApp({ env });
+  const httpServer = http.createServer(app);
+  const socketServer = new SocketIoNotificationServer(httpServer, env);
+  notificationService.setRealtimeEmitter(socketServer);
+
   const consumer = new RabbitMqExpenseConsumer(env.RABBITMQ_URL, notificationService);
   await consumer.connectAndConsume();
 
-  const server = app.listen(env.NOTIFICATION_SERVICE_PORT, () => {
+  httpServer.listen(env.NOTIFICATION_SERVICE_PORT, () => {
     logger.info({ port: env.NOTIFICATION_SERVICE_PORT }, "Notification Service listening");
   });
 
   const shutdown = async (signal: string) => {
     logger.info({ signal }, "Shutting down Notification Service");
-    server.close(async () => {
+    await socketServer.close();
+    httpServer.close(async () => {
       await consumer.close();
       await disconnectNotificationDatabase();
       process.exit(0);

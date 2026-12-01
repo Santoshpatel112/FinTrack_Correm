@@ -73,6 +73,12 @@ class InMemoryNotificationRepository implements INotificationRepository {
     };
   }
 
+  async countUnread(userId: string): Promise<number> {
+    return Array.from(this.notifications.values()).filter(
+      (n) => n.userId === userId && !n.isRead
+    ).length;
+  }
+
   async findNotificationById(notificationId: string): Promise<NotificationRecord | null> {
     return this.notifications.get(notificationId) ?? null;
   }

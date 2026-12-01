@@ -19,6 +19,7 @@ import { TransactionTable } from "@/components/transactions/TransactionTable";
 import { ModalDialog } from "@/components/ui/ModalDialog";
 import { Button, Input } from "@/components/ui/primitives";
 import { useAuthSession } from "@/hooks/useAuthSession";
+import { useNotificationSocket } from "@/hooks/useNotificationSocket";
 import { ApiClientError, fintrackApi } from "@/lib/api-client";
 import { formatInr, getCurrentMonthKey } from "@/lib/utils";
 
@@ -114,6 +115,29 @@ export default function DashboardPage() {
       // Notification errors shouldn't block main ledger rendering
     }
   }, []);
+
+  const handleRealtimeNotification = useCallback(
+    (incomingNotification: NotificationRecord, nextUnreadCount: number) => {
+      setNotifications((prev) => {
+        if (prev.some((existing) => existing.id === incomingNotification.id)) {
+          return prev;
+        }
+        return [incomingNotification, ...prev];
+      });
+      setUnreadCount(nextUnreadCount);
+    },
+    []
+  );
+
+  const handleRealtimeUnreadCount = useCallback((nextUnreadCount: number) => {
+    setUnreadCount(nextUnreadCount);
+  }, []);
+
+  useNotificationSocket({
+    enabled: Boolean(user),
+    onNotificationCreated: handleRealtimeNotification,
+    onUnreadCountChanged: handleRealtimeUnreadCount,
+  });
 
   useEffect(() => {
     if (!isCheckingSession && !user) {

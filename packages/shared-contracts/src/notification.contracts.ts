@@ -50,3 +50,17 @@ export interface NotificationsListResponse {
     totalPages: number;
   };
 }
+
+export const NOTIFICATION_SOCKET_EVENTS = {
+  CREATED: "notification:created",
+  UNREAD_COUNT: "notification:unread_count",
+} as const;
+
+export interface NotificationCreatedSocketPayload {
+  notification: NotificationRecord;
+  unreadCount: number;
+}
+
+export interface UnreadCountSocketPayload {
+  unreadCount: number;
+}
