@@ -352,3 +352,21 @@ paths:
       responses:
         "200":
           description: Updated threshold settings
+  /api/admin/overview:
+    get:
+      tags: [Admin]
+      summary: Platform-wide overview metrics for ADMIN users
+      security:
+        - BearerAuth: []
+      responses:
+        "200":
+          description: Aggregated users, transaction volumes, and alert metrics
+        "403":
+          description: Forbidden for non-ADMIN roles
+  /metrics:
+    get:
+      tags: [Observability]
+      summary: Prometheus exposition metrics for Gateway HTTP traffic and readiness
+      responses:
+        "200":
+          description: Prometheus text metrics payload

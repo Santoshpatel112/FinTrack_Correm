@@ -67,10 +67,6 @@ services:
         sync: false
       - key: RABBITMQ_URL
         sync: false
-      - key: REDIS_URL
-        sync: false
-      - key: SUMMARY_CACHE_TTL_SECONDS
-        value: "300"
       - key: JWT_ACCESS_SECRET
         sync: false
       - key: DEFAULT_EXPENSE_THRESHOLD
