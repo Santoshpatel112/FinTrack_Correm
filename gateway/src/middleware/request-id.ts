@@ -30,8 +30,12 @@ export function requestIdMiddleware(
   delete req.headers[AUTHENTICATED_USER_ROLE_HEADER];
   delete req.headers[INTERNAL_SERVICE_TOKEN_HEADER];
 
-  const incomingId = req.header(REQUEST_ID_HEADER);
-  const requestId = incomingId && incomingId.trim().length > 0 ? incomingId.trim() : randomUUID();
+  const rawIncomingId: unknown = req.header(REQUEST_ID_HEADER);
+  const incomingId = Array.isArray(rawIncomingId) ? rawIncomingId[0] : rawIncomingId;
+  const requestId =
+    typeof incomingId === "string" && incomingId.trim().length > 0
+      ? incomingId.trim()
+      : randomUUID();
 
   req.requestId = requestId;
   req.headers[REQUEST_ID_HEADER] = requestId;
