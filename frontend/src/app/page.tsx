@@ -222,23 +222,23 @@ export default function DashboardPage() {
 
   if (isCheckingSession || !user) {
     return (
-      <main className="flex min-h-screen items-center justify-center bg-slate-50">
-        <p className="text-sm font-medium text-slate-600">Loading FinTrack workspace...</p>
+      <main className="flex min-h-screen items-center justify-center bg-[#f6f7fa]">
+        <p className="text-sm font-medium text-[#5b6478]">Loading FinTrack workspace...</p>
       </main>
     );
   }
 
   return (
-    <div className="min-h-screen bg-slate-50">
-      <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
+    <div className="min-h-screen bg-[#f6f7fa]">
+      <header className="sticky top-0 z-30 border-b border-[#e7e9ef] bg-white/95 backdrop-blur">
         <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-3 sm:px-6">
           <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-teal-700 text-white">
+            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-[#060d20] text-[#f3b131]">
               <IndianRupee className="h-5 w-5" />
             </div>
             <div>
-              <span className="text-base font-bold tracking-tight text-slate-900">FinTrack</span>
-              <p className="hidden text-xs text-slate-500 sm:block">Welcome, {user.name}</p>
+              <span className="text-base font-bold tracking-tight text-[#0f1b36]">FinTrack</span>
+              <p className="hidden text-xs text-[#5b6478] sm:block">Welcome, {user.name}</p>
             </div>
           </div>
 
@@ -246,9 +246,9 @@ export default function DashboardPage() {
             {user.role === "ADMIN" && (
               <Link
                 href="/admin"
-                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-lg border border-slate-300 bg-white px-3 text-sm font-medium text-slate-800 transition-colors hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal-700"
+                className="inline-flex h-9 items-center justify-center gap-1.5 rounded-full border border-[#cfd5e3] bg-white px-3.5 text-sm font-medium text-[#1d315f] transition-colors hover:bg-[#eff1f5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#1d315f]"
               >
-                <ShieldCheck className="h-4 w-4 text-teal-700" />
+                <ShieldCheck className="h-4 w-4 text-[#f3b131]" />
                 <span className="hidden sm:inline">Admin</span>
               </Link>
             )}
@@ -262,6 +262,7 @@ export default function DashboardPage() {
             />
             <Button
               size="sm"
+              variant="accent"
               onClick={() => {
                 setEditingTransaction(null);
                 setIsModalOpen(true);
@@ -287,7 +288,7 @@ export default function DashboardPage() {
         {dashboardError && (
           <div
             role="alert"
-            className="flex items-center justify-between rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
+            className="flex items-center justify-between rounded-2xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700"
           >
             <span>{dashboardError}</span>
             <button
@@ -300,30 +301,32 @@ export default function DashboardPage() {
           </div>
         )}
 
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <h1 className="text-2xl font-bold tracking-tight text-slate-900">
-              Monthly Overview
-            </h1>
-            <p className="text-sm text-slate-600">
-              Expense alerts trigger for single transactions above {formatInr(expenseAlertThreshold)}
-            </p>
+        <section className="rounded-3xl bg-gradient-to-br from-[#060d20] via-[#0f1b36] to-[#1d315f] p-6 text-[#f7f4ec] shadow-[0_24px_60px_-28px_rgba(6,13,32,0.55)] sm:p-7">
+          <div className="flex flex-wrap items-center justify-between gap-4">
+            <div className="space-y-1.5">
+              <h1 className="text-2xl font-bold tracking-tight text-[#f7f4ec]">
+                Monthly Overview
+              </h1>
+              <p className="inline-flex items-center rounded-full border border-[#f3b131]/35 bg-[#f3b131]/15 px-3 py-1 text-xs font-medium text-[#fdf4e1]">
+                Expense alerts trigger for single transactions above {formatInr(expenseAlertThreshold)}
+              </p>
+            </div>
+            <div className="flex items-center gap-2.5 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2 backdrop-blur">
+              <label htmlFor="dashboard-month" className="text-xs font-medium text-[#f7f4ec]/85">
+                Summary month:
+              </label>
+              <Input
+                id="dashboard-month"
+                type="month"
+                value={dashboardMonth}
+                onChange={(e) => {
+                  if (e.target.value) setDashboardMonth(e.target.value);
+                }}
+                className="w-auto min-h-9 rounded-xl border-white/25 bg-white px-2.5 py-1 text-sm text-[#0f1b36]"
+              />
+            </div>
           </div>
-          <div className="flex items-center gap-2">
-            <label htmlFor="dashboard-month" className="text-sm font-medium text-slate-700">
-              Summary month:
-            </label>
-            <Input
-              id="dashboard-month"
-              type="month"
-              value={dashboardMonth}
-              onChange={(e) => {
-                if (e.target.value) setDashboardMonth(e.target.value);
-              }}
-              className="w-auto min-h-10 py-1.5 text-sm"
-            />
-          </div>
-        </div>
+        </section>
 
         <MonthlySummaryCards
           month={dashboardMonth}

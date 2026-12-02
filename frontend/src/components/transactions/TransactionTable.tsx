@@ -38,7 +38,7 @@ export function TransactionTable({
 }: TransactionTableProps) {
   return (
     <Card>
-      <CardHeader className="gap-4 border-b border-slate-100 pb-4">
+      <CardHeader className="gap-4 border-b border-[#e7e9ef] pb-4">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
             <CardTitle id="transactions-table-title">Transactions</CardTitle>
@@ -143,17 +143,17 @@ export function TransactionTable({
               className="table-wrapper"
             >
               <table className="fintrack-table text-left text-sm">
-                <thead className="bg-slate-50 text-xs font-semibold uppercase tracking-wide text-slate-600">
+                <thead className="bg-[#f6f7fa] text-xs font-semibold uppercase tracking-wide text-[#5b6478]">
                   <tr>
-                    <th className="border-b border-slate-200 px-3 py-3">Date</th>
-                    <th className="border-b border-slate-200 px-3 py-3">Category</th>
-                    <th className="border-b border-slate-200 px-3 py-3">Type</th>
-                    <th className="border-b border-slate-200 px-3 py-3">Note</th>
-                    <th className="border-b border-slate-200 px-3 py-3 text-right">Amount</th>
-                    <th className="border-b border-slate-200 px-3 py-3 text-right">Actions</th>
+                    <th className="border-b border-[#e7e9ef] px-3 py-3">Date</th>
+                    <th className="border-b border-[#e7e9ef] px-3 py-3">Category</th>
+                    <th className="border-b border-[#e7e9ef] px-3 py-3">Type</th>
+                    <th className="border-b border-[#e7e9ef] px-3 py-3">Note</th>
+                    <th className="border-b border-[#e7e9ef] px-3 py-3 text-right">Amount</th>
+                    <th className="border-b border-[#e7e9ef] px-3 py-3 text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-slate-100">
+                <tbody className="divide-y divide-[#e7e9ef]">
                   {transactions.map((transaction) => (
                     <tr key={transaction.id} className="hover:bg-slate-50/70">
                       <td data-label="Date" className="whitespace-nowrap px-3 py-3 text-slate-700">

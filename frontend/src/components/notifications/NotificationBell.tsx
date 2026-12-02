@@ -100,11 +100,11 @@ export function NotificationBell({
         <div
           role="region"
           aria-label="Expense notifications and threshold settings"
-          className="absolute right-0 z-40 mt-2 w-[min(92vw,24rem)] rounded-2xl border border-slate-200 bg-white shadow-xl"
+          className="absolute right-0 z-40 mt-2 w-[min(92vw,24rem)] rounded-2xl border border-[#e7e9ef] bg-white shadow-[0_24px_60px_-20px_rgba(15,27,54,0.45)]"
         >
-          <div className="border-b border-slate-200 p-4">
+          <div className="border-b border-[#e7e9ef] bg-[#f6f7fa] p-4 rounded-t-2xl">
             <div className="flex items-center justify-between">
-              <h2 className="text-sm font-semibold text-slate-900">Expense Alerts</h2>
+              <h2 className="text-sm font-semibold text-[#0f1b36]">Expense Alerts</h2>
               <Badge variant={unreadCount > 0 ? "alert" : "neutral"}>
                 {unreadCount} unread
               </Badge>
@@ -113,9 +113,9 @@ export function NotificationBell({
             <form onSubmit={handleThresholdSubmit} className="mt-3 space-y-2">
               <label
                 htmlFor="expense-threshold"
-                className="flex items-center gap-1.5 text-xs font-medium text-slate-700"
+                className="flex items-center gap-1.5 text-xs font-medium text-[#334155]"
               >
-                <SlidersHorizontal className="h-3.5 w-3.5 text-teal-700" />
+                <SlidersHorizontal className="h-3.5 w-3.5 text-[#1d315f]" />
                 Single-Expense Alert Threshold (INR)
               </label>
               <div className="flex gap-2">
@@ -151,7 +151,7 @@ export function NotificationBell({
                 <div
                   key={alertItem.id}
                   className={`p-3.5 transition-colors ${
-                    alertItem.isRead ? "bg-white" : "bg-amber-50/50"
+                    alertItem.isRead ? "bg-white" : "bg-[#fdf4e1]/70"
                   }`}
                 >
                   <div className="flex items-start justify-between gap-2">

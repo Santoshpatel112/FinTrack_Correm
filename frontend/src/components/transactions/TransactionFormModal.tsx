@@ -99,20 +99,20 @@ function TransactionFormFields({
         <fieldset className="space-y-2">
           <legend className="text-sm font-medium text-slate-800">Transaction Type</legend>
           <div className="grid grid-cols-2 gap-3">
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-800 has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#cfd5e3] px-3.5 py-2.5 text-sm font-medium text-[#0f1b36] transition-colors has-[:checked]:border-[#1d315f] has-[:checked]:bg-[#eff1f5]">
               <input
                 type="radio"
                 value="expense"
-                className="accent-teal-700"
+                className="accent-[#1d315f]"
                 {...register("type")}
               />
               Expense
             </label>
-            <label className="flex cursor-pointer items-center gap-2 rounded-lg border border-slate-300 px-3 py-2.5 text-sm font-medium text-slate-800 has-[:checked]:border-teal-700 has-[:checked]:bg-teal-50">
+            <label className="flex cursor-pointer items-center gap-2 rounded-xl border border-[#cfd5e3] px-3.5 py-2.5 text-sm font-medium text-[#0f1b36] transition-colors has-[:checked]:border-[#1d315f] has-[:checked]:bg-[#eff1f5]">
               <input
                 type="radio"
                 value="income"
-                className="accent-teal-700"
+                className="accent-[#1d315f]"
                 {...register("type")}
               />
               Income

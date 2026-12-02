@@ -1,17 +1,28 @@
 @import "tailwindcss";
 
 :root {
-  --background: #f8fafc;
-  --foreground: #0f172a;
+  --background: #f6f7fa;
+  --foreground: #0f1b36;
   --card: #ffffff;
-  --card-foreground: #0f172a;
-  --muted: #f1f5f9;
-  --muted-foreground: #475569;
-  --border: #e2e8f0;
-  --primary: #0f766e;
+  --card-foreground: #0f1b36;
+  --muted: #eff1f5;
+  --muted-foreground: #5b6478;
+  --border: #e7e9ef;
+  --primary: #1d315f;
   --primary-foreground: #ffffff;
+  --navy-deep: #060d20;
+  --gold: #f3b131;
+  --gold-soft: #fdf4e1;
+  --cream: #f7f4ec;
   --destructive: #dc2626;
   --destructive-foreground: #ffffff;
+}
+
+@media (forced-colors: active) {
+  .correm-card,
+  .fintrack-table tbody tr {
+    border: 1px solid CanvasText;
+  }
 }
 
 body {

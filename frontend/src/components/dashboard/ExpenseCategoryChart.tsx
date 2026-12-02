@@ -21,14 +21,14 @@ interface ExpenseCategoryChartProps {
 }
 
 const EXPENSE_PALETTE = [
+  "#1d315f",
+  "#f3b131",
   "#0f766e",
-  "#0284c7",
+  "#2563eb",
   "#d97706",
-  "#dc2626",
-  "#7c3aed",
-  "#059669",
-  "#db2777",
   "#475569",
+  "#059669",
+  "#be123c",
 ];
 
 export function ExpenseCategoryChart({
@@ -75,15 +75,15 @@ export function ExpenseCategoryChart({
                 data={expenseByCategory}
                 margin={{ top: 10, right: 16, left: 8, bottom: 20 }}
               >
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" vertical={false} />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e7e9ef" vertical={false} />
                 <XAxis
                   dataKey="category"
-                  tick={{ fontSize: 12, fill: "#475569" }}
-                  axisLine={{ stroke: "#cbd5e1" }}
+                  tick={{ fontSize: 12, fill: "#5b6478" }}
+                  axisLine={{ stroke: "#e7e9ef" }}
                   tickLine={false}
                 />
                 <YAxis
-                  tick={{ fontSize: 12, fill: "#475569" }}
+                  tick={{ fontSize: 12, fill: "#5b6478" }}
                   axisLine={false}
                   tickLine={false}
                   tickFormatter={(value: number) => `₹${Math.round(value / 1000)}k`}
@@ -91,9 +91,9 @@ export function ExpenseCategoryChart({
                 <Tooltip
                   formatter={(value: number) => [formatInr(value), "Total Spent"]}
                   contentStyle={{
-                    borderRadius: "0.75rem",
-                    borderColor: "#cbd5e1",
-                    boxShadow: "0 4px 12px rgba(15, 23, 42, 0.08)",
+                    borderRadius: "1rem",
+                    borderColor: "#e7e9ef",
+                    boxShadow: "0 20px 45px -20px rgba(15, 27, 54, 0.35)",
                   }}
                 />
                 <Bar dataKey="amount" radius={[6, 6, 0, 0]} maxBarSize={56}>

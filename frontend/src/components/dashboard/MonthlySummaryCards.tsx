@@ -24,8 +24,11 @@ export function MonthlySummaryCards({ month, summary, isLoading }: MonthlySummar
       amount: totalIncome,
       subtitle: monthLabel,
       icon: ArrowUpRight,
-      iconContainerClass: "bg-emerald-50 text-emerald-700",
-      valueClass: "text-slate-900",
+      cardClass: "",
+      labelClass: "text-[#5b6478]",
+      subtitleClass: "text-[#5b6478]",
+      iconContainerClass: "bg-emerald-50 text-emerald-700 border border-emerald-200/70",
+      valueClass: "text-[#0f1b36]",
     },
     {
       id: "expense",
@@ -33,8 +36,11 @@ export function MonthlySummaryCards({ month, summary, isLoading }: MonthlySummar
       amount: totalExpense,
       subtitle: monthLabel,
       icon: ArrowDownRight,
-      iconContainerClass: "bg-rose-50 text-rose-700",
-      valueClass: "text-slate-900",
+      cardClass: "",
+      labelClass: "text-[#5b6478]",
+      subtitleClass: "text-[#5b6478]",
+      iconContainerClass: "bg-[#fdf4e1] text-[#9a5800] border border-[#f3b131]/40",
+      valueClass: "text-[#0f1b36]",
     },
     {
       id: "balance",
@@ -42,8 +48,11 @@ export function MonthlySummaryCards({ month, summary, isLoading }: MonthlySummar
       amount: netBalance,
       subtitle: "Income minus Expenses",
       icon: Wallet,
-      iconContainerClass: "bg-teal-50 text-teal-700",
-      valueClass: netBalance >= 0 ? "text-teal-800" : "text-red-700",
+      cardClass: "bg-[#1d315f] border-[#1d315f] text-[#f7f4ec]",
+      labelClass: "text-[#f7f4ec]/80",
+      subtitleClass: "text-[#f7f4ec]/70",
+      iconContainerClass: "bg-[#f3b131] text-[#0b1630]",
+      valueClass: netBalance >= 0 ? "text-white" : "text-[#f3b131]",
     },
   ];
 
@@ -52,21 +61,23 @@ export function MonthlySummaryCards({ month, summary, isLoading }: MonthlySummar
       {summaryCards.map((card) => {
         const Icon = card.icon;
         return (
-          <Card key={card.id}>
-            <CardContent className="p-5">
-              <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-slate-600">{card.label}</span>
-                <span
-                  className={`flex h-9 w-9 items-center justify-center rounded-lg ${card.iconContainerClass}`}
-                >
-                  <Icon className="h-5 w-5" />
-                </span>
-              </div>
-              <p className={`mt-3 text-2xl font-bold tracking-tight ${card.valueClass}`}>
-                {isLoading ? "Loading..." : formatInr(card.amount)}
-              </p>
-              <p className="mt-1 text-xs text-slate-500">{card.subtitle}</p>
-            </CardContent>
+          <Card key={card.id} className={card.cardClass}>
+            <article>
+              <CardContent className="p-5">
+                <div className="flex items-center justify-between">
+                  <span className={`text-sm font-medium ${card.labelClass}`}>{card.label}</span>
+                  <span
+                    className={`flex h-9 w-9 items-center justify-center rounded-xl ${card.iconContainerClass}`}
+                  >
+                    <Icon className="h-5 w-5" />
+                  </span>
+                </div>
+                <p className={`mt-3 text-2xl font-bold tracking-tight tabular-nums ${card.valueClass}`}>
+                  {isLoading ? "Loading..." : formatInr(card.amount)}
+                </p>
+                <p className={`mt-1 text-xs ${card.subtitleClass}`}>{card.subtitle}</p>
+              </CardContent>
+            </article>
           </Card>
         );
       })}

@@ -62,24 +62,24 @@ export function AuthForm({ mode }: AuthFormProps) {
   const registerErrors = errors as Partial<Record<keyof RegisterInput, { message?: string }>>;
 
   return (
-    <main className="flex min-h-screen items-center justify-center bg-gradient-to-br from-slate-50 via-teal-50/40 to-slate-100 p-4">
+    <main className="flex min-h-screen items-center justify-center bg-[#f6f7fa] p-4">
       <div className="w-full max-w-md space-y-6">
         <div className="flex flex-col items-center text-center">
-          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-teal-700 text-white shadow-sm">
+          <div className="mb-3 flex h-12 w-12 items-center justify-center rounded-2xl bg-[#060d20] text-[#f3b131] shadow-[0_12px_30px_-10px_rgba(6,13,32,0.5)]">
             <IndianRupee className="h-6 w-6" />
           </div>
-          <h1 className="text-2xl font-bold tracking-tight text-slate-900">FinTrack</h1>
-          <p className="mt-1 text-sm text-slate-600">
+          <h1 className="text-2xl font-bold tracking-tight text-[#0f1b36]">FinTrack</h1>
+          <p className="mt-1 text-sm text-[#5b6478]">
             Personal Finance &amp; Real-Time Expense Alert Tracker
           </p>
         </div>
 
-        <Card className="shadow-md">
+        <Card className="rounded-3xl shadow-[0_24px_60px_-28px_rgba(15,27,54,0.3)]">
           <CardHeader>
-            <h2 className="text-xl font-semibold text-slate-900">
+            <h2 className="text-xl font-semibold text-[#0f1b36]">
               {isRegister ? "Create your account" : "Sign in to FinTrack"}
             </h2>
-            <p className="text-sm text-slate-600">
+            <p className="text-sm text-[#5b6478]">
               {isRegister
                 ? "Start tracking your income, expenses, and alert thresholds."
                 : "Enter your credentials or try the seeded demo account."}
@@ -192,38 +192,38 @@ export function AuthForm({ mode }: AuthFormProps) {
             </form>
 
             {!isRegister && (
-              <div className="rounded-xl border border-teal-100 bg-teal-50/70 p-3.5">
+              <div className="rounded-2xl border border-[#f3b131]/40 bg-[#fdf4e1] p-4">
                 <div className="flex items-center justify-between gap-2">
                   <div>
-                    <p className="text-xs font-semibold text-teal-900">Seeded Demo Account</p>
-                    <p className="text-xs text-teal-800">demo@fintrack.in / DemoUser@123</p>
+                    <p className="text-xs font-semibold text-[#0f1b36]">Seeded Demo Account</p>
+                    <p className="text-xs text-[#5b6478]">demo@fintrack.in / DemoUser@123</p>
                   </div>
                   <Button
                     type="button"
                     variant="outline"
                     size="sm"
                     onClick={fillDemoCredentials}
-                    className="shrink-0 border-teal-300 bg-white text-teal-800 hover:bg-teal-50"
+                    className="shrink-0 border-[#f3b131]/60 bg-white text-[#1d315f] hover:bg-[#eff1f5]"
                   >
-                    <Sparkles className="h-3.5 w-3.5" />
+                    <Sparkles className="h-3.5 w-3.5 text-[#f3b131]" />
                     Use Demo
                   </Button>
                 </div>
               </div>
             )}
 
-            <p className="pt-1 text-center text-sm text-slate-600">
+            <p className="pt-1 text-center text-sm text-[#5b6478]">
               {isRegister ? (
                 <>
                   Already have an account?{" "}
-                  <Link href="/login" className="font-semibold text-teal-700 hover:underline">
+                  <Link href="/login" className="font-semibold text-[#1d315f] hover:underline">
                     Sign in
                   </Link>
                 </>
               ) : (
                 <>
                   New to FinTrack?{" "}
-                  <Link href="/register" className="font-semibold text-teal-700 hover:underline">
+                  <Link href="/register" className="font-semibold text-[#1d315f] hover:underline">
                     Create account
                   </Link>
                 </>
