@@ -14,11 +14,32 @@ import {
 import type { GatewayEnv } from "../config/env";
 import { logger } from "../config/logger";
 import type { GatewayRequest } from "../middleware/request-id";
+import {
+  CircuitOpenError,
+  ServiceCircuitBreaker,
+  fetchJsonWithResilience,
+} from "../utils/resilient-http";
+
+export interface DownstreamBreakers {
+  auth: ServiceCircuitBreaker;
+  transaction: ServiceCircuitBreaker;
+  notification: ServiceCircuitBreaker;
+}
+
+export function createDownstreamBreakers(): DownstreamBreakers {
+  return {
+    auth: new ServiceCircuitBreaker({ serviceName: "auth-service" }),
+    transaction: new ServiceCircuitBreaker({ serviceName: "transaction-service" }),
+    notification: new ServiceCircuitBreaker({ serviceName: "notification-service" }),
+  };
+}
 
 async function fetchServiceJson<T>(
   url: string,
   req: GatewayRequest,
-  env: GatewayEnv
+  env: GatewayEnv,
+  serviceName: string,
+  breaker: ServiceCircuitBreaker
 ): Promise<T> {
   const headers: Record<string, string> = {
     "Content-Type": "application/json",
@@ -35,40 +56,45 @@ async function fetchServiceJson<T>(
     headers[INTERNAL_SERVICE_TOKEN_HEADER] = env.INTERNAL_SERVICE_TOKEN;
   }
 
-  const response = await fetch(url, {
+  return fetchJsonWithResilience<T>(url, {
+    serviceName,
     method: "GET",
     headers,
-    signal: AbortSignal.timeout(8000),
+    timeoutMs: 4_000,
+    maxRetries: 2,
+    circuitBreaker: breaker,
   });
-
-  if (!response.ok) {
-    throw new Error(`Upstream admin request to ${url} failed with HTTP ${response.status}`);
-  }
-
-  const json = (await response.json()) as { success: boolean; data: T };
-  if (!json.success) {
-    throw new Error(`Upstream admin request to ${url} returned unsuccessful response`);
-  }
-
-  return json.data;
 }
 
-export function createAdminRouter(env: GatewayEnv): Router {
+export function createAdminRouter(
+  env: GatewayEnv,
+  breakers: DownstreamBreakers = createDownstreamBreakers()
+): Router {
   const router = Router();
 
   router.get("/overview", async (req: GatewayRequest, res: Response) => {
     try {
       const [usersData, transactionStats, notificationStats] = await Promise.all([
-        fetchServiceJson<AdminUsersResponse>(`${env.AUTH_SERVICE_URL}/admin/users`, req, env),
+        fetchServiceJson<AdminUsersResponse>(
+          `${env.AUTH_SERVICE_URL}/admin/users`,
+          req,
+          env,
+          "auth-service",
+          breakers.auth
+        ),
         fetchServiceJson<AdminTransactionStats>(
           `${env.TRANSACTION_SERVICE_URL}/transactions/admin/stats`,
           req,
-          env
+          env,
+          "transaction-service",
+          breakers.transaction
         ),
         fetchServiceJson<AdminNotificationStats>(
           `${env.NOTIFICATION_SERVICE_URL}/notifications/admin/stats`,
           req,
-          env
+          env,
+          "notification-service",
+          breakers.notification
         ),
       ]);
 
@@ -84,9 +110,11 @@ export function createAdminRouter(env: GatewayEnv): Router {
         data: overview,
       });
     } catch (error) {
+      const isCircuitOpen = error instanceof CircuitOpenError;
       logger.error(
         {
           requestId: req.requestId,
+          circuitOpen: isCircuitOpen,
           err: error instanceof Error ? error.message : error,
         },
         "Failed aggregating admin overview from microservices"
@@ -94,11 +122,13 @@ export function createAdminRouter(env: GatewayEnv): Router {
 
       const payload: ApiErrorResponse = {
         success: false,
-        message: "Unable to load admin platform overview",
+        message: isCircuitOpen
+          ? "Upstream service temporarily unavailable (circuit breaker open)"
+          : "Unable to load admin platform overview",
         errors: [],
         requestId: req.requestId,
       };
-      res.status(502).json(payload);
+      res.status(isCircuitOpen ? 503 : 502).json(payload);
     }
   });
 

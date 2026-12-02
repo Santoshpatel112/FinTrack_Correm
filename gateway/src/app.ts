@@ -13,7 +13,7 @@ import { createJwtAuthMiddleware } from "./middleware/jwt-auth";
 import { requestIdMiddleware, type GatewayRequest } from "./middleware/request-id";
 import { requireAdminMiddleware } from "./middleware/require-admin";
 import { createGatewayMetrics } from "./observability/metrics";
-import { createAdminRouter } from "./routes/admin.routes";
+import { createAdminRouter, createDownstreamBreakers } from "./routes/admin.routes";
 import { createServiceProxies } from "./routes/proxy.routes";
 
 function loadOpenApiSpec(): Record<string, unknown> {
@@ -50,6 +50,7 @@ export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
   const app = express();
   const requireAuth = createJwtAuthMiddleware(env);
   const proxies = createServiceProxies(env);
+  const breakers = createDownstreamBreakers();
   const openApiSpec = loadOpenApiSpec();
 
   const allowedOrigins = env.CORS_ORIGIN.split(",")
@@ -107,11 +108,23 @@ export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
   );
 
   app.get("/health", (_req, res) => {
+    const anyBreakerOpen =
+      breakers.auth.getState() === "OPEN" ||
+      breakers.transaction.getState() === "OPEN" ||
+      breakers.notification.getState() === "OPEN";
+
     const payload: HealthCheckResponse = {
       success: true,
       service: "api-gateway",
-      status: "ok",
+      status: anyBreakerOpen ? "degraded" : "ok",
       timestamp: new Date().toISOString(),
+      dependencies: {
+        authService: breakers.auth.getState() === "OPEN" ? "disconnected" : "connected",
+        transactionService:
+          breakers.transaction.getState() === "OPEN" ? "disconnected" : "connected",
+        notificationService:
+          breakers.notification.getState() === "OPEN" ? "disconnected" : "connected",
+      },
     };
     res.status(200).json(payload);
   });
@@ -136,7 +149,7 @@ export function createGatewayAppWithProxies(env: GatewayEnv): GatewayAppBundle {
   app.use("/api/auth", requireAuth, proxies.authProxy);
 
   // Protected domain microservice routes
-  app.use("/api/admin", requireAuth, requireAdminMiddleware, createAdminRouter(env));
+  app.use("/api/admin", requireAuth, requireAdminMiddleware, createAdminRouter(env, breakers));
   app.use("/api/transactions", requireAuth, proxies.transactionProxy);
   app.use("/api/notifications", requireAuth, proxies.notificationProxy);
   app.use("/api/settings", requireAuth, proxies.settingsProxy);

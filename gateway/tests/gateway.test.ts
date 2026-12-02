@@ -234,4 +234,87 @@ describe("API Gateway", () => {
     expect(metricsRes.text).toContain('fintrack_http_requests_total{service="api-gateway"');
     expect(metricsRes.text).toContain("fintrack_http_request_duration_seconds");
   });
+
+  it("retries transient upstream errors and returns 503 when circuit opens on sustained outage", async () => {
+    const startFlakyServer = (failCountBeforeRecovery: number) =>
+      new Promise<{ server: http.Server; url: string }>((resolve) => {
+        let count = 0;
+        const server = http.createServer((_req, res) => {
+          count += 1;
+          if (count <= failCountBeforeRecovery) {
+            res.writeHead(503, { "Content-Type": "application/json" });
+            res.end(JSON.stringify({ success: false }));
+            return;
+          }
+          res.writeHead(200, { "Content-Type": "application/json" });
+          res.end(
+            JSON.stringify({
+              success: true,
+              data: {
+                totalUsers: 1,
+                users: [],
+                totalTransactions: 0,
+                totalIncomeVolume: 0,
+                totalExpenseVolume: 0,
+                netPlatformVolume: 0,
+                recentTransactions: [],
+                totalAlerts: 0,
+                unreadAlerts: 0,
+                recentAlerts: [],
+              },
+            })
+          );
+        });
+        server.listen(0, "127.0.0.1", () => {
+          const addr = server.address();
+          const port = typeof addr === "object" && addr ? addr.port : 0;
+          resolve({ server, url: `http://127.0.0.1:${port}` });
+        });
+      });
+
+    // Fail 2 attempts on auth mock then recover on attempt 3 via bounded retries
+    const flakyAuth = await startFlakyServer(2);
+    const downTx = await startFlakyServer(999);
+    const healthyNotif = await startFlakyServer(0);
+
+    try {
+      const env = loadGatewayEnv({
+        NODE_ENV: "test",
+        AUTH_SERVICE_URL: flakyAuth.url,
+        TRANSACTION_SERVICE_URL: downTx.url,
+        NOTIFICATION_SERVICE_URL: healthyNotif.url,
+      });
+      const app = createGatewayApp(env);
+
+      const adminToken = jwt.sign(
+        { sub: "admin-1", email: "admin@fintrack.in", name: "Platform Admin", role: "ADMIN", tokenType: "access" },
+        env.JWT_ACCESS_SECRET,
+        { expiresIn: "15m" }
+      );
+
+      // First 5 failing calls return 502; 6th call fast-fails with 503 due to OPEN circuit breaker
+      for (let i = 0; i < 5; i += 1) {
+        const res = await request(app)
+          .get("/api/admin/overview")
+          .set("Authorization", `Bearer ${adminToken}`);
+        expect(res.status).toBe(502);
+      }
+
+      const openCircuitRes = await request(app)
+        .get("/api/admin/overview")
+        .set("Authorization", `Bearer ${adminToken}`);
+      expect(openCircuitRes.status).toBe(503);
+      expect(openCircuitRes.body.message).toContain("circuit breaker open");
+
+      const healthRes = await request(app).get("/health");
+      expect(healthRes.body.status).toBe("degraded");
+      expect(healthRes.body.dependencies.transactionService).toBe("disconnected");
+    } finally {
+      await Promise.all([
+        new Promise<void>((resolve) => flakyAuth.server.close(() => resolve())),
+        new Promise<void>((resolve) => downTx.server.close(() => resolve())),
+        new Promise<void>((resolve) => healthyNotif.server.close(() => resolve())),
+      ]);
+    }
+  });
 });

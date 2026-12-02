@@ -1,8 +1,8 @@
 # FinTrack — Personal Finance & Expense Alert Microservices
 
-FinTrack is a full-stack personal finance tracker built with a **TypeScript microservices architecture**, **Next.js App Router**, **Express.js**, **MongoDB (database-per-service)**, **RabbitMQ**, **Docker**, and **GitHub Actions CI/CD**.
+FinTrack is a full-stack personal finance tracker built with a **TypeScript microservices architecture**, **Next.js App Router**, **Express.js**, **MongoDB (database-per-service)**, **Redis**, **RabbitMQ**, **Socket.IO**, **Prometheus/Grafana**, **Kubernetes/Helm**, **Docker**, and **GitHub Actions CI/CD**.
 
-Users can register and sign in, record/edit/delete income and expense transactions in INR (`₹`), filter and paginate their ledger by month/type/category, view monthly income/expense/balance summaries and category spending charts, and configure single-expense alert thresholds that generate asynchronous in-app notifications.
+Users can register and sign in, record/edit/delete income and expense transactions in INR (`₹`), filter and paginate their ledger by month/type/category, view monthly income/expense/balance summaries cached in Redis, configure single-expense alert thresholds that deliver real-time WebSocket notifications over RabbitMQ + Socket.IO, and manage platform overview metrics on the Admin console (`/admin`).
 
 ---
 
@@ -10,39 +10,46 @@ Users can register and sign in, record/edit/delete income and expense transactio
 
 ```mermaid
 flowchart LR
-  FE["Next.js Frontend (Vercel)<br/>Port 3000"] -->|HTTPS| GW["API Gateway<br/>JWT · CORS · Rate Limit · Swagger<br/>Port 4000"]
+  FE["Next.js Frontend<br/>Dashboard · /admin<br/>Port 3000"] -->|HTTP & WebSocket| GW["API Gateway<br/>JWT · RBAC · Rate Limit · Circuit Breaker<br/>Port 4000"]
 
-  GW -->|/api/auth/*| AUTH["Auth Service<br/>Register · Login · Refresh Rotation<br/>Port 4001"]
-  GW -->|/api/transactions/*| TX["Transaction Service<br/>CRUD · Filters · Monthly Summary<br/>Port 4002"]
-  GW -->|/api/notifications/*| NOTIF["Notification Service<br/>Alerts · Threshold Settings<br/>Port 4003"]
+  GW -->|/api/auth/*| AUTH["Auth Service<br/>Register · Login · RBAC<br/>Port 4001"]
+  GW -->|/api/transactions/*| TX["Transaction Service<br/>CRUD · Redis Summary Cache<br/>Port 4002"]
+  GW -->|/api/notifications/* & /socket.io| NOTIF["Notification Service<br/>Alerts · Socket.IO Rooms<br/>Port 4003"]
 
   AUTH --> DB1[("MongoDB<br/>fintrack_users")]
   TX --> DB2[("MongoDB<br/>fintrack_transactions")]
+  TX --> REDIS[("Redis<br/>Summary Cache")]
   NOTIF --> DB3[("MongoDB<br/>fintrack_notifications")]
 
   TX -->|expense.created| RMQ[["RabbitMQ<br/>fintrack.events + DLX/DLQ"]]
   RMQ -->|notification.expense.created| NOTIF
+
+  PROM["Prometheus :9090"] -->|/metrics| GW & AUTH & TX & NOTIF & RMQ
+  GRAF["Grafana :3001"] --> PROM
 ```
 
 ### Key Architectural Boundaries
 
-- **Single Public Entry Point**: The Next.js frontend communicates **exclusively** with the API Gateway (`NEXT_PUBLIC_API_GATEWAY_URL`). It never calls downstream services directly.
-- **Database Ownership**: Every microservice owns its own isolated MongoDB database (`fintrack_users`, `fintrack_transactions`, `fintrack_notifications`). No service reads or writes another service's database.
-- **Trusted Identity Propagation**: The API Gateway verifies the Bearer JWT, strips any client-supplied `x-user-id` / `x-user-email` / `x-internal-token` headers to prevent spoofing, and forwards verified identity headers + a generated/propagated `x-request-id` to downstream services.
-- **Non-Blocking Event-Driven Alerts**: When a user logs an `expense`, `transaction-service` publishes an `ExpenseCreated` event to RabbitMQ asynchronously so alert processing never delays the transaction HTTP response.
+- **Single Public Entry Point**: The Next.js frontend communicates exclusively with the API Gateway (`NEXT_PUBLIC_API_GATEWAY_URL`) over HTTP and `/socket.io`.
+- **Database Ownership**: Every microservice owns its own isolated MongoDB database (`fintrack_users`, `fintrack_transactions`, `fintrack_notifications`). Cross-service aggregation (`GET /api/admin/overview`) happens over HTTP at the API Gateway.
+- **Trusted Identity & Role Propagation**: The API Gateway verifies Bearer JWTs, strips client-supplied `x-user-id`, `x-user-email`, `x-user-role`, and `x-internal-token` headers, and forwards verified identity headers + `x-request-id`.
+- **Resilient Inter-Service Calls**: Server-to-server HTTP requests in the Gateway (`gateway/src/utils/resilient-http.ts`) enforce per-attempt timeouts, bounded retries with exponential backoff + full jitter (restricted to idempotent methods), and per-service circuit breakers (`CLOSED` / `OPEN` / `HALF_OPEN`).
+- **Cache-Aside Monthly Summaries**: `transaction-service` caches per-user monthly aggregations in Redis under `fintrack:summary:<userId>:<month>`, invalidates affected months on create/update/delete, and falls back directly to MongoDB if Redis is unavailable.
+- **RabbitMQ + Socket.IO Notifications**: `transaction-service` publishes `expense.created` to RabbitMQ; `notification-service` persists threshold alerts idempotently and pushes them to the user's authenticated Socket.IO room.
 
 ---
 
 ## Services & Ports
 
-| Unit | Path | Port | Database | Responsibilities |
+| Unit | Path | Port | Backing Store | Responsibilities |
 | :--- | :--- | :--- | :--- | :--- |
-| **Frontend** | `frontend/` | `3000` | None | Next.js App Router, Tailwind CSS, React Hook Form + Zod, Recharts dashboard, notification bell |
-| **API Gateway** | `gateway/` | `4000` | None | Routing, JWT verification, CORS, rate limiting, `x-request-id` tracing, Swagger UI (`/api/docs`) |
-| **Auth Service** | `services/auth-service/` | `4001` | `fintrack_users` | Registration, login, bcrypt password hashing, JWT access + rotating refresh tokens with reuse detection |
-| **Transaction Service** | `services/transaction-service/` | `4002` | `fintrack_transactions` | Transaction CRUD, ownership checks, DB-level filters & pagination, monthly aggregation summary, RabbitMQ producer |
-| **Notification Service** | `services/notification-service/` | `4003` | `fintrack_notifications` | RabbitMQ consumer with retries & DLQ, idempotent `eventId` tracking, threshold alerts, read status |
-| **Shared Contracts** | `packages/shared-contracts/` | — | — | Shared Zod schemas, inferred TypeScript types, RabbitMQ event contracts, API error/health contracts |
+| **Frontend** | `frontend/` | `3000` | None | Next.js App Router, Tailwind CSS, React Hook Form + Zod, Recharts, Socket.IO bell, `/admin` dashboard |
+| **API Gateway** | `gateway/` | `4000` | None | Routing, JWT/RBAC verification, `/socket.io` WebSocket proxy, rate limiting, circuit breaker, Swagger UI (`/api/docs`) |
+| **Auth Service** | `services/auth-service/` | `4001` | `fintrack_users` | Registration, login, bcrypt hashing, JWT access + rotating refresh tokens, `USER`/`ADMIN` directory |
+| **Transaction Service** | `services/transaction-service/` | `4002` | `fintrack_transactions` + Redis | CRUD, ownership guards, pagination, Redis-cached monthly summary, RabbitMQ producer |
+| **Notification Service** | `services/notification-service/` | `4003` | `fintrack_notifications` | RabbitMQ consumer + DLQ, idempotent `eventId` tracking, Socket.IO user rooms, threshold preferences |
+| **Shared Contracts** | `packages/shared-contracts/` | — | — | Shared Zod schemas, TypeScript types, Socket.IO & RabbitMQ event contracts, API error/health contracts |
+| **Monitoring** | `infra/monitoring/` | `9090` / `3001` | Prometheus TSDB | Prometheus scrape config, Redis exporter, provisioned Grafana `fintrack-overview` dashboard |
 
 ---
 
@@ -72,11 +79,12 @@ FinTrack uses **RabbitMQ** (`amqplib` + CloudAMQP in production) over Redis Pub/
    ```bash
    npm run seed
    ```
-4. Open the application:
-   - **Frontend**: `http://localhost:3000`
-   - **API Gateway Health**: `http://localhost:4000/health`
-   - **Swagger API Docs**: `http://localhost:4000/api/docs`
-   - **RabbitMQ Management UI**: `http://localhost:15672` (`guest` / `guest`)
+4. Open the application and observability tools:
+   - **Frontend**: `http://localhost:3000` (`http://localhost:3000/admin` for ADMIN accounts)
+   - **API Gateway Health & Swagger Docs**: `http://localhost:4000/health` and `http://localhost:4000/api/docs`
+   - **Prometheus**: `http://localhost:9090/targets`
+   - **Grafana**: `http://localhost:3001` (default local credentials: `admin` / `admin`)
+   - **RabbitMQ Management UI**: `http://localhost:15672` (`fintrack` / `fintrack_local_pass` in Compose)
 
 ### Option 2: Local Workspace Development (Without Docker for App Processes)
 
@@ -86,11 +94,12 @@ FinTrack uses **RabbitMQ** (`amqplib` + CloudAMQP in production) over Redis Pub/
    npm install
    npm run build:contracts
    ```
-3. Run tests, lint, and typechecks across the monorepo:
+3. Run unit tests, end-to-end tests, lint, and typechecks across the monorepo:
    ```bash
    npm run lint
    npm run typecheck
    npm test
+   npm run test:e2e
    ```
 4. Start each service in separate terminals (or via a process manager):
    ```bash
@@ -137,6 +146,8 @@ All configuration is loaded from environment variables (see [`.env.example`](.en
 | `RABBITMQ_USER` | Local Docker Compose RabbitMQ username | `fintrack` |
 | `RABBITMQ_PASSWORD` | Local Docker Compose RabbitMQ password | `fintrack_local_pass` |
 | `RABBITMQ_URL` | AMQP URI for RabbitMQ / CloudAMQP | `amqp://guest:guest@localhost:5672` |
+| `REDIS_URL` | Optional Redis URI for summary caching | `redis://localhost:6379` |
+| `SUMMARY_CACHE_TTL_SECONDS` | Monthly summary cache TTL (seconds) | `300` |
 | `AUTH_SERVICE_URL` | Downstream Auth Service URL used by Gateway | `http://localhost:4001` |
 | `TRANSACTION_SERVICE_URL` | Downstream Transaction Service URL used by Gateway | `http://localhost:4002` |
 | `NOTIFICATION_SERVICE_URL` | Downstream Notification Service URL used by Gateway | `http://localhost:4003` |
@@ -144,7 +155,28 @@ All configuration is loaded from environment variables (see [`.env.example`](.en
 | `RATE_LIMIT_WINDOW_MS` | Gateway rate-limit window (ms) | `900000` |
 | `RATE_LIMIT_MAX_REQUESTS` | Max requests per window per IP | `300` |
 | `DEFAULT_EXPENSE_THRESHOLD` | Default single-expense alert threshold (INR) | `10000` |
+| `ADMIN_BOOTSTRAP_EMAIL` | Optional email for startup `ADMIN` upsert | `admin@fintrack.in` |
+| `ADMIN_BOOTSTRAP_PASSWORD` | Optional password for startup `ADMIN` upsert | — |
 | `NEXT_PUBLIC_API_GATEWAY_URL` | Public Gateway URL consumed by Next.js frontend | `http://localhost:4000` |
+
+---
+
+## Monitoring & Observability
+
+Each backend service exposes `/health` (dependency connectivity for MongoDB, RabbitMQ, Redis, and Gateway circuit breakers) and Prometheus-format metrics at `GET /metrics`:
+
+- `fintrack_service_up`: Readiness status (`1` = healthy, `0` = degraded) per service
+- `fintrack_dependency_up`: Live connectivity gauges for `mongodb`, `rabbitmq`, and `redis`
+- `fintrack_http_requests_total` & `fintrack_http_errors_total`: Request volume and 4xx/5xx error rates by service, method, normalized route, and status code
+- `fintrack_http_request_duration_seconds`: Latency histogram for P95/P99 tracking
+
+In `docker-compose.yml`, Prometheus (`:9090`) scrapes `gateway`, `auth-service`, `transaction-service`, `notification-service`, RabbitMQ (`:15692`), and Redis Exporter (`:9121`), and Grafana (`:3001`) auto-provisions the `FinTrack Microservices & Infrastructure Overview` dashboard from `infra/monitoring/`.
+
+---
+
+## Kubernetes Deployment
+
+Raw Kubernetes manifests (`infra/k8s/`) and a Helm chart (`infra/helm/fintrack/`) are included with non-public `ClusterIP` isolation for databases, Redis, and RabbitMQ, liveness/readiness probes, resource requests/limits, Horizontal Pod Autoscaling, and an Ingress exposing only `/` (`frontend`) and `/api`, `/socket.io`, `/health` (`gateway`). See [`infra/k8s/README.md`](infra/k8s/README.md) for Minikube/Helm instructions.
 
 ---
 
@@ -159,14 +191,12 @@ All configuration is loaded from environment variables (see [`.env.example`](.en
 
 ### GitHub Actions (`.github/workflows/ci-cd.yml`)
 
-On every push and pull request to `main`, the pipeline executes a matrix across all 5 deployable units (`gateway`, `auth-service`, `transaction-service`, `notification-service`, `frontend`):
+On every push and pull request to `main` or `develop`, the workflow runs:
 
-1. **Install & Build Shared Contracts**: `npm ci && npm run build:contracts`
-2. **Lint & Typecheck**: `npm run lint` and `npm run typecheck`
-3. **Automated Tests**: Jest + Supertest suites for `gateway`, `auth-service`, `transaction-service`, and `notification-service` (any failure stops the pipeline)
-4. **Build & Docker Image**: Builds the production bundle and multi-stage Docker image per service
-5. **Container Registry Push** (on push to `main`): Pushes tagged images (`:latest` and `:<sha>`) to GitHub Container Registry (`ghcr.io`)
-6. **Auto-Deploy** (on push to `main`): Calls configured hosting deploy hooks (`RENDER_*_DEPLOY_HOOK`, `VERCEL_DEPLOY_HOOK`) stored in GitHub Repository Secrets.
+1. **Matrix CI (`ci`)**: Installs dependencies, builds `@fintrack/shared-contracts`, lints, typechecks, runs Jest unit/integration suites (`45` backend tests), builds production bundles, and pushes multi-stage Docker images to `ghcr.io` on pushes (`staging` tag for `develop`, `latest` + commit SHA for `main`).
+2. **Playwright E2E (`e2e`)**: Spins up an isolated Docker Compose stack with deterministic test credentials and verifies all 10 end-to-end Chromium journeys (`npm run test:e2e`).
+3. **Staging Auto-Deploy (`deploy_staging`)**: Runs on pushes to `develop` or `main` against the GitHub `staging` environment using `.github/scripts/deploy-env.sh` and verifies gateway `/health`.
+4. **Production Deploy (`deploy_production`)**: Runs on pushes to `main` under the protected GitHub `production` environment (supporting required reviewers) and verifies production `/health`.
 
 ### Hosting Architecture & Cold-Start Behavior
 
@@ -178,12 +208,11 @@ On every push and pull request to `main`, the pipeline executes a matrix across 
 
 ---
 
-## Trade-offs & Future Improvements
+## Architecture Trade-offs
 
-- **Refresh Token Storage**: Refresh tokens are persisted in `localStorage` on the client alongside short-lived access tokens so cross-origin deployment between Vercel (`*.vercel.app`) and Render (`*.onrender.com`) works without third-party cookie restrictions. In a custom-domain setup, `httpOnly`, `Secure`, `SameSite=Lax` cookies would harden XSS protection further.
-- **Near-Real-Time Notifications**: The frontend currently refreshes notifications on page load and polls briefly after creating a high-value expense. Adding Server-Sent Events (SSE) or WebSockets pushed from `notification-service` via the Gateway would provide instant push delivery.
-- **Summary Caching**: Monthly aggregations currently query MongoDB directly with compound indexes (`{ userId: 1, date: -1 }`). Adding a Redis cache invalidated by `transaction-service` mutations would reduce database load at higher scale.
-- **End-to-End Tests**: Adding Playwright E2E tests running against `docker compose` in CI would complement the existing Jest + Supertest service suites.
+- **Refresh Token Storage**: Refresh tokens are stored in `localStorage` on the client alongside short-lived access tokens so cross-origin deployment between Vercel (`*.vercel.app`) and Render (`*.onrender.com`) works without third-party cookie restrictions. In a custom same-domain deployment, `httpOnly`, `Secure`, `SameSite=Lax` cookies would harden XSS protection further.
+- **Socket.IO Single-Instance Adapter**: `notification-service` uses the built-in in-memory Socket.IO adapter behind the Gateway proxy. Scaling `notification-service` horizontally across multiple pods in Kubernetes would pair naturally with `@socket.io/redis-adapter` using the existing Redis instance.
+- **HTTP Circuit Breaking Scope**: Programmatic Gateway calls (`gateway/src/routes/admin.routes.ts`) use bounded retries and per-service circuit breakers (`gateway/src/utils/resilient-http.ts`), whereas streaming proxy routes (`http-proxy-middleware`) enforce proxy timeouts and pass HTTP/WebSocket frames directly without buffering bodies.
 
 ---
 
