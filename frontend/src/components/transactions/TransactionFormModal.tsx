@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
 import { zodResolver } from "@hookform/resolvers/zod";
 import {
@@ -27,54 +27,43 @@ function toInputDate(isoString?: string): string {
   return isoString.slice(0, 10);
 }
 
-export function TransactionFormModal({
-  open,
+interface TransactionFormFieldsProps {
+  editingTransaction: TransactionRecord | null;
+  onClose: () => void;
+  onSave: (values: CreateTransactionInput, transactionId?: string) => Promise<void>;
+}
+
+function TransactionFormFields({
   editingTransaction,
   onClose,
   onSave,
-}: TransactionFormModalProps) {
+}: TransactionFormFieldsProps) {
   const [serverError, setServerError] = useState<string | null>(null);
 
   const {
     register,
     handleSubmit,
-    reset,
     formState: { errors, isSubmitting },
   } = useForm<CreateTransactionInput>({
     resolver: zodResolver(createTransactionSchema),
     mode: "onBlur",
     reValidateMode: "onChange",
-    defaultValues: {
-      amount: 0,
-      type: "expense",
-      category: "Food & Dining",
-      date: toInputDate(),
-      note: "",
-    },
-  });
-
-  useEffect(() => {
-    if (open) {
-      setServerError(null);
-      if (editingTransaction) {
-        reset({
+    defaultValues: editingTransaction
+      ? {
           amount: editingTransaction.amount,
           type: editingTransaction.type,
           category: editingTransaction.category,
           date: toInputDate(editingTransaction.date),
           note: editingTransaction.note ?? "",
-        });
-      } else {
-        reset({
+        }
+      : {
           amount: undefined as unknown as number,
           type: "expense",
           category: "Food & Dining",
           date: toInputDate(),
           note: "",
-        });
-      }
-    }
-  }, [open, editingTransaction, reset]);
+        },
+  });
 
   async function onSubmit(formValues: CreateTransactionInput) {
     setServerError(null);
@@ -96,13 +85,7 @@ export function TransactionFormModal({
   }
 
   return (
-    <ModalDialog
-      open={open}
-      onClose={onClose}
-      titleId="transaction-modal-title"
-      title={editingTransaction ? "Edit Transaction" : "Add Transaction"}
-    >
-      <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
+    <form onSubmit={handleSubmit(onSubmit)} noValidate className="space-y-4">
         {serverError && (
           <div
             role="alert"
@@ -235,6 +218,30 @@ export function TransactionFormModal({
           </Button>
         </div>
       </form>
+  );
+}
+
+export function TransactionFormModal({
+  open,
+  editingTransaction,
+  onClose,
+  onSave,
+}: TransactionFormModalProps) {
+  return (
+    <ModalDialog
+      open={open}
+      onClose={onClose}
+      titleId="transaction-modal-title"
+      title={editingTransaction ? "Edit Transaction" : "Add Transaction"}
+    >
+      {open ? (
+        <TransactionFormFields
+          key={editingTransaction?.id ?? "create"}
+          editingTransaction={editingTransaction}
+          onClose={onClose}
+          onSave={onSave}
+        />
+      ) : null}
     </ModalDialog>
   );
 }

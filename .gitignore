@@ -10,6 +10,8 @@ dist/
 out/
 coverage/
 **/coverage/
+playwright-report/
+test-results/
 *.tsbuildinfo
 **/*.tsbuildinfo
 
